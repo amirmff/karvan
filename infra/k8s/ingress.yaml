@@ -1,0 +1,26 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: karvan
+  labels:
+    app.kubernetes.io/name: karvan
+    app.kubernetes.io/component: ingress
+    app.kubernetes.io/part-of: karvan
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "30"
+    nginx.ingress.kubernetes.io/proxy-body-size: "1m"
+spec:
+  ingressClassName: nginx
+  # No TLS for the local demo. In production terminate TLS here (add a
+  # kubernetes.io/tls Secret and a tls: section) and redirect HTTP to HTTPS.
+  rules:
+    - host: karvan.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway
+                port:
+                  number: 80

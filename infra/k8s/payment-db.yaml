@@ -1,0 +1,102 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: payment-db
+  labels:
+    app.kubernetes.io/name: payment-db
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: karvan
+spec:
+  serviceName: payment-db
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: payment-db
+      app.kubernetes.io/part-of: karvan
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: payment-db
+        app.kubernetes.io/component: database
+        app.kubernetes.io/part-of: karvan
+    spec:
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: karvan
+            - name: POSTGRES_DB
+              value: karvan_payments
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: karvan-secrets
+                  key: KARVAN_DB_PASSWORD
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 384Mi
+          startupProbe:
+            exec:
+              command: ["pg_isready", "-U", "karvan", "-d", "karvan_payments"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "karvan", "-d", "karvan_payments"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "karvan", "-d", "karvan_payments"]
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app.kubernetes.io/name: payment-db
+          app.kubernetes.io/part-of: karvan
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-db
+  labels:
+    app.kubernetes.io/name: payment-db
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: karvan
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: payment-db
+    app.kubernetes.io/part-of: karvan
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+      protocol: TCP

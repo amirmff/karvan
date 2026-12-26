@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: karvan-config
+  labels:
+    app.kubernetes.io/part-of: karvan
+data:
+  # user-service signs tokens with JWT_ISSUER and every other service verifies
+  # them with the same value, so this is shared rather than set per workload.
+  JWT_ISSUER: karvan-user-service
+  ADMIN_EMAIL: admin@karvan.store
+  LOG_LEVEL: INFO

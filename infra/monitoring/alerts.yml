@@ -1,0 +1,135 @@
+groups:
+  - name: karvan-availability
+    rules:
+      - alert: KarvanServiceDown
+        # With per-pod scraping a job has several targets. Only alert when every
+        # target for a service is unreachable; a single lost replica is covered
+        # separately below so one bad pod does not page as a full outage.
+        expr: >-
+          min by (job) (
+            up{job=~"user-service|product-service|order-service|payment-service|notification-service"}
+          ) == 0
+        for: 30s
+        labels:
+          severity: critical
+          service: '{{ $labels.job }}'
+        annotations:
+          summary: '{{ $labels.job }} is down'
+          description: 'Every Prometheus target for {{ $labels.job }} has been unreachable for over 30 seconds. The service is down or no longer serves /metrics; check its pods and recent deploys.'
+
+      - alert: KarvanReplicaDown
+        expr: >-
+          count by (job) (up{job=~"user-service|product-service|order-service|payment-service|notification-service"} == 0) > 0
+          and
+          count by (job) (up{job=~"user-service|product-service|order-service|payment-service|notification-service"} == 1) > 0
+        for: 1m
+        labels:
+          severity: warning
+          service: '{{ $labels.job }}'
+        annotations:
+          summary: '{{ $labels.job }} is running short of healthy replicas'
+          description: 'At least one scrape target for {{ $labels.job }} has been down for a minute while another replica still answers. The service is degraded rather than fully out; check the failing pod before the next one goes.'
+
+      - alert: KarvanHighErrorRate
+        # The denominator floor of 0.2 req/s keeps a single 5xx on a quiet
+        # service from looking like a full outage.
+        expr: >-
+          (
+            sum by (service) (rate(karvan_http_requests_total{status=~"5.."}[2m]))
+            /
+            clamp_min(sum by (service) (rate(karvan_http_requests_total[2m])), 0.2)
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.service }} is returning too many 5xx responses'
+          description: '{{ $value | humanizePercentage }} of {{ $labels.service }} HTTP requests returned a 5xx status over the last 2 minutes (threshold 5%). Check the service logs and any recent deploy.'
+
+      - alert: KarvanHighLatencyP95
+        expr: >-
+          histogram_quantile(
+            0.95,
+            sum by (le, service) (rate(karvan_http_request_duration_seconds_bucket[2m]))
+          ) > 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.service }} p95 latency is above 1s'
+          description: 'The 95th percentile request latency for {{ $labels.service }} has been {{ printf "%.2f" $value }}s over the last 2 minutes, above the 1s warning threshold. Check downstream dependencies and database latency.'
+
+  - name: karvan-payments
+    rules:
+      - alert: KarvanPaymentFailureRateHigh
+        # Only evaluate when orders are actually flowing: at least 0.05
+        # payment decisions per second (roughly six in the 2 minute window).
+        expr: >-
+          (
+            sum(rate(karvan_orders_created_total{status="payment_failed"}[2m]))
+            /
+            clamp_min(sum(rate(karvan_orders_created_total[2m])), 0.05)
+          ) > 0.30
+          and
+          sum(rate(karvan_orders_created_total[2m])) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+          service: order-service
+        annotations:
+          summary: 'Order payment failure rate is above 30%'
+          description: '{{ $value | humanizePercentage }} of order payment attempts failed over the last 2 minutes (threshold 30%, with at least 0.05 orders/s of traffic). Check payment-service health and the payment circuit breaker in order-service.'
+
+      - alert: KarvanCircuitBreakerOpen
+        expr: karvan_circuit_breaker_state{target="payment"} == 2
+        for: 20s
+        labels:
+          severity: warning
+          service: order-service
+        annotations:
+          summary: 'Payment circuit breaker is open in order-service'
+          description: 'The circuit breaker guarding order-service calls to payment-service has been open for at least 20 seconds. Checkout payments will fail fast until it half-opens again; check payment-service availability and recent errors.'
+
+  - name: karvan-messaging
+    rules:
+      - alert: KarvanOutboxBacklog
+        expr: karvan_outbox_events_pending > 20
+        for: 1m
+        labels:
+          severity: warning
+          service: order-service
+        annotations:
+          summary: 'Order outbox backlog is not draining'
+          description: '{{ printf "%.0f" $value }} order events have been waiting in the outbox for more than a minute (threshold 20). RabbitMQ may be unavailable, so order events are not being published to notification-service.'
+
+      - alert: KarvanNotificationConsumerDown
+        expr: karvan_notification_consumer_up == 0
+        for: 1m
+        labels:
+          severity: warning
+          service: notification-service
+        annotations:
+          summary: 'Notification consumer is disconnected'
+          description: 'notification-service has reported its RabbitMQ consumer as down for more than a minute. Order events are not being turned into notifications; check RabbitMQ connectivity and the notification-service logs.'
+
+  - name: karvan-runtime
+    rules:
+      - alert: KarvanHighMemoryUsage
+        expr: process_resident_memory_bytes > 256 * 1024 * 1024
+        for: 5m
+        labels:
+          severity: warning
+          service: '{{ $labels.job }}'
+        annotations:
+          summary: '{{ $labels.job }} memory usage is above 256 MiB'
+          description: '{{ $labels.job }} ({{ $labels.instance }}) has been using {{ $value | humanize }} bytes of resident memory for 5 minutes, above the 256 MiB warning threshold. Look for leaks or oversized caches.'
+
+      - alert: KarvanHighCpuUsage
+        expr: rate(process_cpu_seconds_total[5m]) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+          service: '{{ $labels.job }}'
+        annotations:
+          summary: '{{ $labels.job }} CPU usage is high'
+          description: '{{ $labels.job }} ({{ $labels.instance }}) has been using {{ printf "%.2f" $value }} CPU cores on average over 5 minutes, above the 0.8 core warning threshold. Check for busy loops or unexpected load.'

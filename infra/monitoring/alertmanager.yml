@@ -1,0 +1,21 @@
+global:
+  resolve_timeout: 5m
+  smtp_smarthost: mailpit:1025
+  smtp_from: alerts@karvan.store
+  smtp_hello: mailpit
+  smtp_require_tls: false
+
+route:
+  receiver: ops-email
+  group_by: [alertname, service]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 30m
+
+receivers:
+  - name: ops-email
+    email_configs:
+      - to: oncall@karvan.store
+        send_resolved: true
+        headers:
+          Subject: '[Karvan][{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} - {{ .CommonLabels.service }}'
