@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Karvan — System Design</title>
+<link rel="stylesheet" href="file:///C:/Users/Parnas/Documents/deepseek-harness/default-workspace/largescale-assignment/karvan/docs/src/docs.css">
+<style></style>
+</head><body><main class="content">
+<div class="doc-head">
+  <div class="eyebrow">System design · version 1.0.0</div>
+  <h1>Five services,<br>clear boundaries</h1>
+  <p class="lede">Architecture, data ownership, interfaces and failure behaviour for the Karvan storefront. This document covers the design deliverables for Part 1 and the reasoning behind Parts 3–5.</p>
+  <div class="doc-meta">
+    <div>Prepared by<b>Amir Mohammad Fayyaz</b></div>
+    <div>Course<b>Large-Scale Software Systems</b></div>
+    <div>Companion documents<b>Final Report · API Documentation</b></div>
+  </div>
+</div>
+
+<h2 id="1-scope-and-how-the-design-meets-the-brief">1. Scope and how the design meets the brief</h2>
+<p>Karvan is an e-commerce application for desk, home and stationery goods. The assignment asks for five services with their own databases, synchronous and asynchronous communication, fault tolerance, containers, Kubernetes, CI/CD, monitoring, tests and a load test. The table maps each requirement to its implementation; the rest of this document explains the choices.</p>
+<table>
+<thead>
+<tr>
+<th>Brief</th>
+<th>Where it is addressed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Architecture diagram and service definitions</td>
+<td>Sections 2 and 3; Figure 1</td>
+</tr>
+<tr>
+<td>Separate database per service</td>
+<td>Section 4; Figure 2</td>
+</tr>
+<tr>
+<td>REST APIs with OpenAPI contracts</td>
+<td>Section 3; <code>docs/openapi/*.json</code>; API Documentation PDF</td>
+</tr>
+<tr>
+<td>JWT accounts and secure profiles</td>
+<td>User Service; section 6</td>
+</tr>
+<tr>
+<td>Product CRUD and search</td>
+<td>Product Service; sections 3 and 4</td>
+</tr>
+<tr>
+<td>Orders, payments and error simulation</td>
+<td>Order and Payment Services; sections 3 and 5</td>
+</tr>
+<tr>
+<td>Message queue and notifications</td>
+<td>Outbox producer, RabbitMQ, Notification Service; sections 4 and 5</td>
+</tr>
+<tr>
+<td>Retries and circuit breakers</td>
+<td>Order Service clients; section 5</td>
+</tr>
+<tr>
+<td>Docker, Compose and Kubernetes</td>
+<td>Section 7; <code>Dockerfile</code>s, <code>docker-compose.yml</code>, <code>infra/k8s/</code></td>
+</tr>
+<tr>
+<td>Ingress or API gateway</td>
+<td>NGINX gateway plus ingress-nginx; section 7</td>
+</tr>
+<tr>
+<td>CI/CD</td>
+<td><code>.github/workflows/ci.yml</code>; section 7</td>
+</tr>
+<tr>
+<td>Monitoring and alerts</td>
+<td>Section 7; <code>infra/monitoring/</code></td>
+</tr>
+<tr>
+<td>Unit, integration and load tests</td>
+<td>Final report, section 6; <code>tests/</code>, <code>loadtest/</code></td>
+</tr>
+</tbody>
+</table>
+<h2 class="chapter" id="2-architecture-and-boundaries">2. Architecture and boundaries</h2>
+<figure class="figure">
+  <img src="../diagrams/export/architecture.png" alt="Karvan system architecture">
+  <figcaption class="caption"><b>Figure 1.</b> The five services, their databases, the gateway and the two communication paths. Solid arrows are synchronous HTTP calls; dashed arrows are RabbitMQ messages or SMTP.</figcaption>
+</figure>
+
+<p>The design has four layers: an edge, the services, per-service state, and the asynchronous path to email. Clients reach the NGINX gateway through the Kubernetes ingress (or directly on port 8080 in Compose). The gateway maps <code>/api/auth</code> and <code>/api/users</code> to User, <code>/api/products</code> and <code>/api/categories</code> to Product, <code>/api/orders</code> to Order, <code>/api/payments</code> to Payment and <code>/api/notifications</code> to Notification. It adds no business logic and terminates no TLS in the local stack.</p>
+<p><strong>Why five services.</strong> Each service changes for a distinct reason. Account rules (password hashing, tokens) do not move with price calculations, product data is edited by a different role than order records, and payment is the most likely dependency to fail. Isolating it gives the circuit breaker a clear failure domain. Notification is separate because email is slow, external and must not hold up checkout.</p>
+<table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Owns</th>
+<th>Store</th>
+<th>Talks to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>User</td>
+<td>Accounts, profiles, credentials, tokens</td>
+<td>PostgreSQL <code>karvan_users</code></td>
+<td>Nobody; other services verify its JWTs</td>
+</tr>
+<tr>
+<td>Product</td>
+<td>Catalogue, categories, stock</td>
+<td>MongoDB <code>karvan_products</code></td>
+<td>Nobody</td>
+</tr>
+<tr>
+<td>Order</td>
+<td>Orders, line snapshots, status history, outbox</td>
+<td>PostgreSQL <code>karvan_orders</code></td>
+<td>Product, Payment (REST); RabbitMQ (publish)</td>
+</tr>
+<tr>
+<td>Payment</td>
+<td>Payments and idempotency keys</td>
+<td>PostgreSQL <code>karvan_payments</code></td>
+<td>Nobody</td>
+</tr>
+<tr>
+<td>Notification</td>
+<td>Notification records, delivery state</td>
+<td>PostgreSQL <code>karvan_notifications</code></td>
+<td>RabbitMQ (consume); SMTP</td>
+</tr>
+</tbody>
+</table>
+<p><strong>No shared tables.</strong> A service cannot join another service's data. Order calls Product for current names, SKUs and prices and stores a snapshot of each line. Payment is told the amount and order id but does not read the order. Notification builds emails from the event payload and never calls User to look up an address. Application-level ids (<code>usr_…</code>, <code>prd_…</code>, <code>ord_…</code>, <code>pay_…</code>, <code>evt_…</code>) are the only cross-service references.</p>
+<p><strong>A note on sync and async.</strong> Checkout needs an immediate payment decision, so Order → Product and Order → Payment are synchronous REST. Email is not needed to answer the checkout request, so Order → Notification is asynchronous through RabbitMQ. This keeps the user-facing critical path short while giving delivery its own retry and dead-letter behaviour.</p>
+<h2 class="chapter" id="3-service-definitions-and-interfaces">3. Service definitions and interfaces</h2>
+<p>All business routes are available through the gateway with an <code>/api</code> prefix. The complete request and response models are in the API Documentation PDF; this section fixes the responsibilities and the non-obvious rules. Every service also exposes <code>GET /health</code>, <code>GET /ready</code> and <code>GET /metrics</code>.</p>
+<h3 id="31-user-service">3.1 User Service</h3>
+<p><code>POST /api/auth/register</code> creates a customer account, hashes the password with Argon2id and returns an access token, a refresh token and the profile. <code>POST /api/auth/login</code> verifies the password; unknown email and wrong password share one 401 message and timing is padded with a dummy hash. <code>POST /api/auth/refresh</code> exchanges a refresh token for a new pair; access tokens are rejected by this route. <code>GET</code> and <code>PATCH /api/users/me</code> read and edit profile fields. <code>POST /api/users/me/password</code> checks the current password before replacing the hash.</p>
+<p>Admins can list accounts and read one account. Passwords and hashes never leave the service. The seeded administrator is read from environment variables, so the local stack starts with a usable admin without a manual SQL step.</p>
+<h3 id="32-product-service">3.2 Product Service</h3>
+<p>Reads are public: <code>GET /api/products</code> supports <code>q</code>, <code>category</code>, <code>min_price</code>, <code>max_price</code>, <code>in_stock</code>, <code>sort</code> (<code>newest</code>, <code>price_asc</code>, <code>price_desc</code>, <code>name</code>), <code>page</code> and <code>limit</code>. <code>q</code> is a case-insensitive substring match across name, description, tags and category; it is escaped before becoming a MongoDB regular expression. <code>GET /api/products/{id_or_slug}</code> accepts either identifier, and <code>GET /api/categories</code> returns category names with product counts.</p>
+<p>Writes require an admin token: <code>POST /api/products</code>, <code>PATCH /api/products/{id}</code> and <code>DELETE /api/products/{id}</code>. SKU and slug are unique indexes; conflicts return 409. An omitted slug is generated from the name and collisions get a numeric suffix; an explicit duplicate slug is a conflict. Search filters combine with logical AND, price values are integer cents, and <code>pages</code> is zero for an empty result. The 16 seeded products cover seven categories and are inserted only when the collection is empty.</p>
+<h3 id="33-order-service">3.3 Order Service</h3>
+<p><code>POST /api/orders</code> accepts one to twenty distinct lines (<code>product_id</code>, <code>quantity</code> 1–20), a shipping address and a payment token. It fetches each product, rejects a missing product with 422 and insufficient stock with 409, then computes:</p>
+<pre><code>subtotal = Σ product.price_cents × quantity
+shipping = 0 if subtotal ≥ 10000 else 599
+total    = subtotal + shipping
+</code></pre>
+<p>The order id is generated before the payment call and reused as the idempotency key. <code>GET /api/orders</code> lists the caller's orders; an admin may pass <code>all=true</code> and/or filter by <code>status</code>. <code>GET /api/orders/{id}</code> returns item snapshots, the payment summary and an ordered list of status events to its owner or an admin. <code>PATCH /api/orders/{id}/status</code> is admin-only and allows only <code>PAYMENT_FAILED → CANCELLED</code>, <code>PAID → SHIPPED</code> and <code>SHIPPED → DELIVERED</code>.</p>
+<p>An order response always includes <code>payment</code>: <code>{payment_id, status, failure_code, failure_message}</code>. <code>status</code> is <code>succeeded</code>, <code>failed</code> or <code>unavailable</code>; the order's own status is <code>PAID</code> or <code>PAYMENT_FAILED</code>. A client must inspect the body, not only the HTTP status.</p>
+<h3 id="34-payment-service">3.4 Payment Service</h3>
+<p><code>POST /api/payments</code> requires a bearer token and an <code>Idempotency-Key</code> header. The body carries <code>order_id</code>, <code>amount_cents</code>, <code>currency</code> (<code>USD</code>) and <code>payment_token</code>. The service owns the mapping from test token to outcome, owns the unique idempotency constraint and never stores the raw token. The response is a payment resource: <code>id</code>, <code>idempotency_key</code>, <code>order_id</code>, <code>user_id</code>, <code>amount_cents</code>, <code>currency</code>, <code>status</code>, <code>failure_code</code>, <code>failure_message</code>, <code>provider_reference</code> and timestamps.</p>
+<p>The first request with a key returns 201. Replaying it with the same order, amount, currency and user returns 200 and the stored row. Reusing the key with different details returns 409 before the processor is consulted. A concurrent duplicate insert loses the unique constraint race, is rolled back and follows the same replay-or-conflict path. <code>tok_error</code> is handled before any insert, so no row exists for an outage.</p>
+<p><code>GET /api/payments</code> and <code>GET /api/payments/{id}</code> let a customer see own payments; an admin sees all. These endpoints make the idempotency result in section 5.3 observable without querying the database.</p>
+<h3 id="35-notification-service">3.5 Notification Service</h3>
+<p>The service is primarily a consumer; its HTTP surface is for inspection. <code>GET /api/notifications</code> lists the caller's notification records (admins see all) with optional <code>order_id</code> and <code>status</code> filters. <code>GET /api/notifications/{id}</code> returns one. Records include the rendered subject and text, the recipient, <code>event_type</code>, <code>status</code> (<code>pending</code>, <code>sent</code>, <code>failed</code>), <code>provider_message_id</code>, attempts and timestamps.</p>
+<p>Email has a plain-text and an HTML part. Event-supplied names and addresses are escaped before entering HTML. Subjects are <code>Your Karvan order {id} is confirmed</code> for <code>order.paid</code> and <code>Payment for order {id} did not go through</code> for <code>order.payment_failed</code>. An email is never sent twice for the same <code>event_id</code>.</p>
+<h2 class="chapter" id="4-data-design">4. Data design</h2>
+<figure class="figure">
+  <img src="../diagrams/export/data-model.png" alt="Karvan data model">
+  <figcaption class="caption"><b>Figure 2.</b> Relational tables and the MongoDB collection. Each tinted panel is a separate database owned by one service; arrows are foreign keys inside a single database only.</figcaption>
+</figure>
+
+<p>Each service creates its schema at startup through SQLAlchemy metadata or MongoDB indexes. This is enough for a reproducible assignment deployment; a production service would use versioned migrations (Alembic for PostgreSQL, a migration tool for MongoDB).</p>
+<table>
+<thead>
+<tr>
+<th>Store</th>
+<th>Engine</th>
+<th>Owner</th>
+<th>Main objects</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>karvan_users</code></td>
+<td>PostgreSQL 16</td>
+<td>User</td>
+<td><code>users</code></td>
+</tr>
+<tr>
+<td><code>karvan_products</code></td>
+<td>MongoDB 7</td>
+<td>Product</td>
+<td>collection <code>products</code></td>
+</tr>
+<tr>
+<td><code>karvan_orders</code></td>
+<td>PostgreSQL 16</td>
+<td>Order</td>
+<td><code>orders</code>, <code>order_items</code>, <code>order_events</code>, <code>outbox_events</code></td>
+</tr>
+<tr>
+<td><code>karvan_payments</code></td>
+<td>PostgreSQL 16</td>
+<td>Payment</td>
+<td><code>payments</code></td>
+</tr>
+<tr>
+<td><code>karvan_notifications</code></td>
+<td>PostgreSQL 16</td>
+<td>Notification</td>
+<td><code>notifications</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="41-postgresql-choices">4.1 PostgreSQL choices</h3>
+<p><strong><code>users</code>.</strong> <code>id</code> is the primary key; <code>email</code> is unique and stored lower-case. Indexes on <code>email</code> and the primary key cover login and profile reads. <code>password_hash</code> holds an Argon2id string; role is a short string constrained by application validation. Nullable profile columns are separate fields rather than a JSON blob so they can be updated and queried directly.</p>
+<p><strong><code>orders</code>.</strong> The header row stores the owner, the customer email used for notifications, the shipping address, subtotal, shipping, total, currency, status, the payment result and failure details. <code>id</code> is the primary key and <code>user_id</code>, <code>status</code> are indexed for the order list. The list query orders by <code>created_at DESC, id DESC</code>. Status is a string from the fixed vocabulary; transitions are enforced in the service, not by a database trigger.</p>
+<p><strong><code>order_items</code>.</strong> Each line references its order with <code>ON DELETE CASCADE</code>. <code>product_id</code> is a plain string, not a foreign key to another database. <code>sku</code>, <code>name</code>, <code>unit_price_cents</code>, <code>quantity</code> and <code>line_total_cents</code> are snapshots. Changing or deleting a product therefore cannot alter an existing order.</p>
+<p><strong><code>order_events</code>.</strong> Append-only history with <code>order_id</code>, <code>event_type</code>, optional note and <code>created_at</code>. Examples are <code>order.created</code>, <code>payment.succeeded</code>, <code>payment.failed</code>, <code>order.shipped</code>, <code>order.delivered</code> and <code>order.cancelled</code>. The order detail response nests these events in insertion order.</p>
+<p><strong><code>outbox_events</code>.</strong> <code>id</code> is the event id (<code>evt_…</code>) and is reused as the RabbitMQ <code>message_id</code>. It stores <code>event_type</code>, a JSON payload, timestamps, <code>attempts</code> and <code>last_error</code>. Pending rows are selected by <code>published_at IS NULL ORDER BY created_at</code>. There is deliberately no foreign key to <code>orders</code>: the event is an immutable fact that may outlive the row, and the payload already contains the order id. A partial index on pending rows would be a sensible addition at higher volume.</p>
+<p><strong><code>payments</code>.</strong> <code>idempotency_key</code> has a unique index and is the concurrency guard. <code>order_id</code> and <code>user_id</code> are indexed for filtered and owner-scoped listing. Amount is an integer and currency is a three-letter code. A failed business payment still has a row; a simulated outage has none. A row is committed before any artificial timeout delay, which is what makes retry replay work.</p>
+<p><strong><code>notifications</code>.</strong> <code>event_id</code> is unique and is the deduplication key. <code>order_id</code> and <code>user_id</code> are indexed for list filters. <code>status</code> moves from <code>pending</code> to <code>sent</code> or <code>failed</code>; <code>provider_message_id</code> is the RFC 5322 Message-ID returned for the sent message. Storing the subject and text makes the audit trail independent of Mailpit's in-memory retention.</p>
+<h3 id="42-mongodb-choice">4.2 MongoDB choice</h3>
+<p><code>products</code> documents carry <code>_id</code> (the public <code>prd_…</code> id is mapped from it), <code>sku</code>, <code>name</code>, <code>slug</code>, <code>name_lower</code>, <code>category</code>, <code>category_lower</code>, <code>description</code>, <code>price_cents</code>, <code>currency</code>, <code>stock</code>, <code>tags</code>, <code>image_url</code> and timestamps. Unique indexes on <code>sku</code> and <code>slug</code> enforce the catalogue's natural keys. <code>category</code>, <code>category_lower</code>, <code>price_cents</code>, <code>created_at</code> and <code>name_lower</code> are indexed for filters and sorts. There is no text index: substring search uses an escaped regular expression, which a text index cannot serve. For a larger catalogue, Atlas Search would replace that query rather than adding an index to it.</p>
+<h3 id="43-event-payload">4.3 Event payload</h3>
+<p>Both event types share one envelope. <code>event_id</code> matches the outbox row and <code>occurred_at</code> is UTC. The <code>data</code> object carries everything the email needs; Notification never calls back to Order to fill a gap.</p>
+<pre><code class="language-json">{
+  &quot;event_id&quot;: &quot;evt_4c1e8a7d6b5f4a3c9e2d1f0a&quot;,
+  &quot;event_type&quot;: &quot;order.paid&quot;,
+  &quot;occurred_at&quot;: &quot;2026-12-26T06:42:10.000Z&quot;,
+  &quot;data&quot;: {
+    &quot;order_id&quot;: &quot;ord_5a05106c1ff445f0b87243b0&quot;,
+    &quot;customer&quot;: {&quot;id&quot;: &quot;usr_91b2c3d4e5f6a7b8c9d0e1f2&quot;, &quot;email&quot;: &quot;maya@example.com&quot;, &quot;name&quot;: &quot;Maya Buyer&quot;},
+    &quot;items&quot;: [{&quot;product_id&quot;: &quot;prd_linen_mat&quot;, &quot;name&quot;: &quot;Washed Linen Desk Mat&quot;, &quot;quantity&quot;: 1,
+               &quot;unit_price_cents&quot;: 3900, &quot;line_total_cents&quot;: 3900}],
+    &quot;subtotal_cents&quot;: 8700, &quot;shipping_cents&quot;: 599, &quot;total_cents&quot;: 9299, &quot;currency&quot;: &quot;USD&quot;,
+    &quot;shipping&quot;: {&quot;full_name&quot;: &quot;Maya Buyer&quot;, &quot;address_line&quot;: &quot;12 Niloofar Street&quot;,
+                 &quot;city&quot;: &quot;Tehran&quot;, &quot;postal_code&quot;: &quot;1234567890&quot;, &quot;country&quot;: &quot;IR&quot;},
+    &quot;failure_code&quot;: null, &quot;failure_message&quot;: null
+  }
+}
+</code></pre>
+<p><code>order.payment_failed</code> uses the same structure and fills <code>failure_code</code> with <code>card_declined</code>, <code>insufficient_funds</code>, <code>payment_service_unavailable</code> or a local failure code. The Notification Service maps known codes to plain explanations and falls back to the event's <code>failure_message</code>.</p>
+<h3 id="44-consistency-rules">4.4 Consistency rules</h3>
+<p>The design uses local ACID transactions and explicit compensations rather than a distributed transaction:</p>
+<ol>
+<li>Order reads products before creating the order; a missing or unavailable product leaves nothing behind.</li>
+<li>The order header and <code>order.created</code> event commit before Payment is called.</li>
+<li>The payment outcome, order status, status event and outbox row commit together. Notification can therefore never receive an event for a payment that was not recorded.</li>
+<li>Notification's claim row commits before SMTP. If SMTP then fails permanently, the row is <code>failed</code> and the broker dead-letters the message.</li>
+<li>Stock is checked but not reserved. This is a known gap, not an accident of the schema; section 8 of the final report proposes the reservation flow.</li>
+</ol>
+<h2 class="chapter" id="5-checkout-flow-and-failure-behaviour">5. Checkout flow and failure behaviour</h2>
+<figure class="figure">
+  <img src="../diagrams/export/checkout-sequence.png" alt="Checkout sequence diagram">
+  <figcaption class="caption"><b>Figure 3.</b> Placing an order, including which failures are retried and where the asynchronous notification path begins.</figcaption>
+</figure>
+
+<h3 id="51-happy-path">5.1 Happy path</h3>
+<p>The client sends <code>POST /api/orders</code> with a bearer token. After JWT verification, Order validates the body, calls Product once per line and builds the snapshot. It commits the order as <code>PAYMENT_PENDING</code>, then calls <code>POST /payments</code> with <code>Idempotency-Key: ord_…</code> and the caller's bearer token. Payment verifies the token, stores a succeeded row and returns 201. Order updates the order to <code>PAID</code>, appends <code>payment.succeeded</code> and inserts an <code>order.paid</code> outbox row in one transaction, then returns 201. The outbox publisher sends the event; the Notification consumer stores a notification, sends the email and marks it <code>sent</code>.</p>
+<h3 id="52-failure-paths">5.2 Failure paths</h3>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Payment call</th>
+<th>Order record</th>
+<th>Notification</th>
+<th>HTTP to client</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Card declined / insufficient funds</td>
+<td>Not retried; 201 with <code>status: failed</code></td>
+<td><code>PAYMENT_FAILED</code>, payment id stored</td>
+<td><code>order.payment_failed</code> email</td>
+<td>201</td>
+</tr>
+<tr>
+<td>Payment timeout (<code>tok_timeout</code>)</td>
+<td>First attempt times out; retry with same key gets 200 replay</td>
+<td><code>PAID</code>, one payment</td>
+<td><code>order.paid</code> email</td>
+<td>201</td>
+</tr>
+<tr>
+<td>Payment outage (<code>tok_error</code> or unreachable)</td>
+<td>Up to three attempts; one breaker failure</td>
+<td><code>PAYMENT_FAILED</code>, <code>payment_id: null</code>, failure code <code>payment_service_unavailable</code></td>
+<td><code>order.payment_failed</code> email</td>
+<td>201</td>
+</tr>
+<tr>
+<td>Circuit already open</td>
+<td>No HTTP call; fails immediately</td>
+<td><code>PAYMENT_FAILED</code>, same failure code</td>
+<td><code>order.payment_failed</code> email</td>
+<td>201</td>
+</tr>
+<tr>
+<td>Product missing</td>
+<td>No order created</td>
+<td>None</td>
+<td>None</td>
+<td>422</td>
+</tr>
+<tr>
+<td>Not enough stock</td>
+<td>No order created</td>
+<td>None</td>
+<td>None</td>
+<td>409</td>
+</tr>
+<tr>
+<td>Catalog unavailable after retries / open breaker</td>
+<td>No order created</td>
+<td>None</td>
+<td>None</td>
+<td>503</td>
+</tr>
+<tr>
+<td>RabbitMQ or queue unavailable</td>
+<td>Checkout unaffected</td>
+<td>Order still <code>PAID</code>; outbox row stays pending</td>
+<td>Sent when the broker recovers</td>
+<td>201</td>
+</tr>
+<tr>
+<td>SMTP unavailable</td>
+<td>Checkout unaffected</td>
+<td>Notification row becomes <code>failed</code> after three attempts</td>
+<td>Message moves to <code>karvan.dlx</code> dead-letter queue</td>
+<td>201 (order)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="53-timeouts-retries-and-idempotency">5.3 Timeouts, retries and idempotency</h3>
+<p>The order feature flag values are environment-driven:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>UPSTREAM_TIMEOUT_SECONDS</code></td>
+<td>1.5 s</td>
+<td>Per-attempt HTTP timeout for Product and Payment</td>
+</tr>
+<tr>
+<td><code>PAYMENT_MAX_ATTEMPTS</code></td>
+<td>3</td>
+<td>Payment attempts per checkout call</td>
+</tr>
+<tr>
+<td><code>PAYMENT_BACKOFF_BASE_SECONDS</code></td>
+<td>0.2 s</td>
+<td>Base for full-jitter backoff (<code>random() × base × 2^attempt</code>, capped at 2 s)</td>
+</tr>
+<tr>
+<td><code>PRODUCT_MAX_ATTEMPTS</code></td>
+<td>2</td>
+<td>Product lookup attempts</td>
+</tr>
+<tr>
+<td><code>CIRCUIT_FAILURE_THRESHOLD</code></td>
+<td>3</td>
+<td>Failed calls that open a breaker</td>
+</tr>
+<tr>
+<td><code>CIRCUIT_RECOVERY_SECONDS</code></td>
+<td>15 s</td>
+<td>Time before one half-open probe is allowed</td>
+</tr>
+</tbody>
+</table>
+<p>Only timeout, transport errors and 502/503/504 are retryable. The retry helper returns the final response rather than hiding it, so the client can translate a 503 into a domain outcome. A call that ends in a 5xx or network error counts as one breaker failure; the breaker is checked once before the attempt sequence and records success after any non-5xx response. Payment declines are 201 responses and do not count as failures.</p>
+<p>Idempotency is what makes a timeout retry safe. In the <code>tok_timeout</code> scenario the Payment Service has already committed the successful row when it starts its four-second sleep. Order gives up at 1.5 seconds, waits a jittered moment, sends the same <code>Idempotency-Key</code> and receives the stored payment with 200. The Payment Service also handles two identical requests racing on the unique key: the loser rolls back and replays. The integration test checks that <code>GET /api/payments?order_id=…</code> returns exactly one row.</p>
+<h3 id="54-circuit-breaker">5.4 Circuit breaker</h3>
+<p><code>karvan_common.resilience.CircuitBreaker</code> implements three states: closed, open and half-open. In closed state it counts completed failures; reaching the threshold opens it and stamps the time. Open state rejects calls with no HTTP attempt. After the recovery window, the first call moves it to half-open and is the only probe allowed; other calls remain rejected. A probe success closes the circuit and resets counters; a probe failure reopens it with a fresh timestamp.</p>
+<p>Product and Payment each have a breaker instance, exported as <code>karvan_circuit_breaker_state{target="product|payment"}</code> (0 closed, 1 half-open, 2 open). Unit tests drive the states with a fake clock and <code>httpx.MockTransport</code>. The integration test places three <code>tok_error</code> orders (three attempts each), verifies the fourth fails fast with no payment id, waits 16 seconds, then confirms a successful order closes the circuit. That test passes on both Compose and Kubernetes.</p>
+<h3 id="55-outbox-and-consumer-guarantees">5.5 Outbox and consumer guarantees</h3>
+<p>The publisher runs as a daemon thread inside the Order Service, polls every second and selects up to 50 unpublished rows. It declares the durable topic exchange <code>karvan.events</code>, enables publisher confirms, and publishes with <code>mandatory=true</code>. If no queue is bound, the broker returns an unroutable error; the row is left pending, so events are not silently dropped before Notification is ready. On success it marks <code>published_at</code>, clears the error and increments <code>attempts</code>. Delivery is at-least-once.</p>
+<p>Notification declares exchange <code>karvan.events</code>, durable queue <code>notification-service</code> with <code>x-dead-letter-exchange=karvan.dlx</code> and routing key <code>notifications.dead</code>, and binds <code>order.paid</code> and <code>order.payment_failed</code>. It uses manual acknowledgement and prefetch 10. The unique <code>event_id</code> column is the consumer-side idempotency guard: a duplicate delivery is acknowledged without sending another email. SMTP is attempted three times with short backoff; after the last failure the row is marked <code>failed</code> and the message is nacked with <code>requeue=false</code>. A DB error while claiming the row is different: it raises, the consumer pauses and requeues so transient database trouble does not dead-letter a valid event.</p>
+<h2 class="chapter" id="6-security-model">6. Security model</h2>
+<p><strong>Tokens.</strong> User signs access and refresh tokens with HS256. Claims include <code>sub</code>, <code>email</code>, <code>role</code>, <code>type</code>, <code>iss=karvan-user-service</code>, <code>aud=karvan-api</code>, <code>iat</code>, <code>exp</code> and a unique <code>jti</code>. Every service verifies signature, audience, issuer, expiry and intended token type before trusting claims. A refresh token presented as a bearer token is rejected; an access token sent to <code>/auth/refresh</code> is rejected. <code>sub</code> is the owner key used for every ownership check.</p>
+<p><strong>Passwords.</strong> Argon2id with per-password salts is used through <code>argon2-cffi</code>; plaintext passwords are never stored or logged. Login uses one generic error for unknown account and wrong password and performs a dummy verification for unknown emails. Registration enforces 8–128 characters. Password change requires the current password. Tokens are not invalidated by a password change; that is a known limitation of the stateless design.</p>
+<p><strong>Authorization.</strong> Roles are <code>customer</code> and <code>admin</code>; admin is never accepted from a request body. Admin routes are enforced in the owning service: product writes, user listing and order status updates. Customers cannot read another user's order (404), notification (403) or payment (403), and list endpoints filter by <code>sub</code>. The gateway is not an authorization boundary.</p>
+<p><strong>Input and data exposure.</strong> Request models forbid unknown fields. Money and quantity have numeric bounds; strings have length limits; emails are validated. Order item details are snapshotted server-side from the catalogue, not accepted from the client. Product images accept URLs only. Email templates HTML-escape event content. Response models omit password hashes, raw payment tokens and internal database ids. Error messages avoid stack traces.</p>
+<p><strong>Runtime.</strong> Application images run as uid 10001 and the gateway as nginx's unprivileged uid 101. Kubernetes sets <code>runAsNonRoot</code>, <code>allowPrivilegeEscalation: false</code>, drops all capabilities and enables <code>RuntimeDefault</code> seccomp. Requests and limits bound resource use. No service uses hostPath. Each database account is scoped to its own instance and database.</p>
+<p><strong>Gaps to close before production.</strong> Demo credentials live in <code>.env.example</code> and the Kubernetes Secret for reproducibility. They must be replaced and managed outside Git. Ingress TLS is not configured locally, so bearer tokens travel in plaintext on this laptop only. There are no NetworkPolicies, no login rate limiting, no refresh-token denylist, and Grafana allows anonymous Viewer access. These are deliberate demo trade-offs listed in the report, not claims of production readiness.</p>
+<h2 class="chapter" id="7-deployment-delivery-and-operations">7. Deployment, delivery and operations</h2>
+<h3 id="71-local-compose-topology">7.1 Local Compose topology</h3>
+<p><code>docker-compose.yml</code> defines 16 containers: four PostgreSQL databases (User, Order, Payment, Notification), MongoDB, RabbitMQ, Mailpit, five services, the gateway, Prometheus, Alertmanager and Grafana. Named volumes persist the stores and monitoring data. Health checks gate startup: a service waits for its database; Order waits for Product, Payment and RabbitMQ; Notification waits for its database, RabbitMQ and Mailpit; the gateway waits for all five services. The host publishes the gateway on 8080, the service ports 8001–8005 for Swagger and debugging, Grafana on 3000, Prometheus on 9090, Alertmanager on 9093, Mailpit on 8025, and RabbitMQ on 5672/15672. Database ports stay internal.</p>
+<p><code>docker compose up -d --build --wait</code> is the single start command. Dockerfiles use a repo-root build context, install pinned requirements, copy only the shared library and the service package, and run as non-root.</p>
+<h3 id="72-kubernetes-topology">7.2 Kubernetes topology</h3>
+<p><code>kubectl apply -k infra/k8s</code> renders the namespace, configuration, 6 StatefulSets, 6 application Deployments, 1 mailpit Deployment, monitoring Deployments, Services, Ingress and headless scrape targets. <code>scripts/k8s-deploy.sh</code> builds images, installs ingress-nginx <code>controller-v1.15.1</code> if absent and waits for rollouts.</p>
+<table>
+<thead>
+<tr>
+<th>Workload</th>
+<th>Kind</th>
+<th>Replicas</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>user-db</code>, <code>order-db</code>, <code>payment-db</code>, <code>notification-db</code></td>
+<td>StatefulSet</td>
+<td>1 each</td>
+<td><code>postgres:16-alpine</code>, 1 GiB claim, <code>pg_isready</code> probes</td>
+</tr>
+<tr>
+<td><code>product-db</code></td>
+<td>StatefulSet</td>
+<td>1</td>
+<td><code>mongo:7</code>, 1 GiB claim, TCP startup/liveness and authenticated readiness</td>
+</tr>
+<tr>
+<td><code>rabbitmq</code></td>
+<td>StatefulSet</td>
+<td>1</td>
+<td><code>rabbitmq:3.13-management-alpine</code>, 1 GiB claim, diagnostics probes</td>
+</tr>
+<tr>
+<td><code>user-service</code>, <code>product-service</code>, <code>payment-service</code></td>
+<td>Deployment</td>
+<td>2 each</td>
+<td>Stateless; rolling update with <code>maxUnavailable: 0</code></td>
+</tr>
+<tr>
+<td><code>order-service</code></td>
+<td>Deployment</td>
+<td>1</td>
+<td>Outbox publisher assumes a single publisher</td>
+</tr>
+<tr>
+<td><code>notification-service</code></td>
+<td>Deployment</td>
+<td>1</td>
+<td>Consumer thread; can be scaled when queues are partitioned</td>
+</tr>
+<tr>
+<td><code>gateway</code>, <code>mailpit</code></td>
+<td>Deployment</td>
+<td>1 each</td>
+<td>Unprivileged nginx, ephemeral mail catcher</td>
+</tr>
+<tr>
+<td><code>prometheus</code>, <code>alertmanager</code>, <code>grafana</code></td>
+<td>Deployment</td>
+<td>1 each</td>
+<td>Prometheus has a 1 GiB PVC; Grafana/Alertmanager are ephemeral</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Probes.</strong> Python services use <code>/health</code> for startup and liveness and <code>/ready</code> for readiness; readiness includes the database and, for Notification, the RabbitMQ consumer. Gateway and Mailpit use HTTP health endpoints. PostgreSQL uses <code>pg_isready</code>; RabbitMQ uses <code>rabbitmq-diagnostics ping</code>; Mongo uses TCP for startup/liveness and an authenticated <code>mongosh</code> ping for readiness. The Mongo split was a real debugging outcome: an authenticated startup probe can block first-run user creation and a restart then skips initialisation.</li>
+<li><strong>Resources.</strong> Every container declares requests and limits. Typical service limits are 250m CPU and 256 MiB; databases are 300m/384–512 MiB; RabbitMQ is 500m/512 MiB; monitoring fits within 500m/512 MiB each. This was sized for Docker Desktop's single node, not production capacity.</li>
+<li><strong>Configuration.</strong> Non-secret shared values (<code>JWT_ISSUER</code>, <code>ADMIN_EMAIL</code>, <code>LOG_LEVEL</code>) are in <code>karvan-config</code>. Passwords and tokens are in <code>karvan-secrets</code>. Deployment URLs use <code>$(VAR)</code> expansion so changing the Secret updates the connection strings without duplicating them.</li>
+<li><strong>Ingress.</strong> <code>karvan</code> ingress uses class <code>nginx</code>, host <code>karvan.local</code>, prefix <code>/</code> to <code>gateway:80</code>, a 30-second read timeout and a 1 MiB body limit. The local ingress controller's LoadBalancer may stay pending on Docker Desktop; port-forwarding the controller works identically for the smoke test and video.</li>
+<li><strong>Scaling.</strong> User, Product and Payment are stateless and already run two replicas. Order's single publisher and Notification's single consumer are intentionally single-replica; the design section in section 8 of the report explains the changes needed to scale them.</li>
+</ul>
+<h3 id="73-monitoring-and-alerting">7.3 Monitoring and alerting</h3>
+<figure class="figure">
+  <img src="../diagrams/export/observability.png" alt="Observability data flow">
+  <figcaption class="caption"><b>Figure 4.</b> Metrics, dashboards and alert delivery. Order emails and alert emails share Mailpit as the local sink.</figcaption>
+</figure>
+
+<p>Each service exposes Prometheus text at <code>/metrics</code> using <code>prometheus_client</code>. A shared middleware records <code>karvan_http_requests_total{service,method,route,status}</code> and <code>karvan_http_request_duration_seconds_bucket</code> and skips <code>/metrics</code>, <code>/health</code> and <code>/ready</code> so probes do not distort traffic. Services add business metrics:</p>
+<table>
+<thead>
+<tr>
+<th>Exporter</th>
+<th>Metrics used in the dashboard and alerts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>All services</td>
+<td><code>up{job}</code>, <code>process_resident_memory_bytes</code>, <code>process_cpu_seconds_total</code>, HTTP request counters and latency buckets</td>
+</tr>
+<tr>
+<td>Order</td>
+<td><code>karvan_orders_created_total{status}</code>, <code>karvan_order_payment_failures_total{failure_code}</code>, <code>karvan_circuit_breaker_state{target}</code>, <code>karvan_outbox_events_pending</code>, <code>karvan_outbox_events_published_total</code>, <code>karvan_outbox_publish_failures_total</code></td>
+</tr>
+<tr>
+<td>Payment</td>
+<td><code>karvan_payments_processed_total{status,failure_code}</code>, <code>karvan_payment_amount_cents_total{status}</code></td>
+</tr>
+<tr>
+<td>Notification</td>
+<td><code>karvan_notifications_total{event_type,status}</code>, <code>karvan_notification_consumer_up</code>, optional processing-time histogram</td>
+</tr>
+<tr>
+<td>Product</td>
+<td><code>karvan_catalog_products</code> at bootstrap and after writes</td>
+</tr>
+</tbody>
+</table>
+<p>Compose scrapes the five service names on a 5-second interval. Kubernetes uses <code>prometheus-k8s.yml</code>, which finds ready pods through headless Services with <code>dns_sd_configs</code>; this produces 8 targets for the current replicas (User 2, Product 2, Order 1, Payment 2, Notification 1). Scraping a ClusterIP would sample whichever pod answered the connection, splitting counters and breaking payment totals; the headless change fixed that and is visible in the dashboard's per-instance runtime panels.</p>
+<p>The Grafana dashboard <code>Karvan Platform Overview</code> (uid <code>karvan-overview</code>) has 22 data panels in five rows. The top row summarises service availability (count of jobs with a responding target), request rate, 5xx rate, p95 latency, paid orders, payment success rate, notifications sent and outbox backlog. The remaining rows break traffic, errors, latency, order and payment outcomes, outbox and notifications, circuit state, consumer status, and memory/CPU by instance. The dashboard is provisioned from <code>infra/monitoring/grafana/dashboards/karvan-overview.json</code>; no manual setup is required.</p>
+<p>Ten alert rules are grouped by concern. <code>KarvanServiceDown</code> is critical and fires only when every target for a service is down; <code>KarvanReplicaDown</code> warns when one of several replicas is unhealthy while the service still answers. <code>KarvanHighErrorRate</code> and <code>KarvanHighLatencyP95</code> use 2-minute windows; <code>KarvanPaymentFailureRateHigh</code> requires a traffic floor so low-volume noise does not alert; <code>KarvanCircuitBreakerOpen</code> watches the Payment breaker; <code>KarvanOutboxBacklog</code> and <code>KarvanNotificationConsumerDown</code> cover the messaging path; memory and CPU rules cover the runtime. Alertmanager groups by alert name and service, sends through Mailpit's SMTP on port 1025 to <code>oncall@karvan.store</code>, and sends a resolved notification.</p>
+<p>The alert path was exercised by the load test rather than only inspected: the outbox backlog crossed 20 and stayed there for over a minute, and Alertmanager delivered <code>[Karvan][RESOLVED] KarvanOutboxBacklog - order-service</code> to Mailpit at 06:43:36 UTC. The rule is intentionally a warning; the order checkout itself stayed healthy.</p>
+<h3 id="74-cicd">7.4 CI/CD</h3>
+<p><code>.github/workflows/ci.yml</code> defines five jobs. All actions and tool versions were checked to exist before being written.</p>
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th>Trigger</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>test</code></td>
+<td>Pull request, push to main, manual</td>
+<td>Python 3.12, installs pinned dev requirements, runs <code>pytest -m "not integration"</code> (310 unit tests)</td>
+</tr>
+<tr>
+<td><code>compose-integration</code></td>
+<td>Same</td>
+<td>Copies <code>.env.example</code>, starts Compose with <code>--build --wait</code>, runs the 8 integration tests and the smoke script, uploads logs on failure, tears down volumes</td>
+</tr>
+<tr>
+<td><code>build-and-push</code></td>
+<td>Needs both above</td>
+<td>Six-service build matrix; pushes <code>ghcr.io/&lt;owner&gt;/karvan-&lt;service&gt;:&lt;sha&gt;</code> and <code>:latest</code> on pushes and manual runs, never on pull requests; uses GHA cache and OCI labels</td>
+</tr>
+<tr>
+<td><code>k8s-smoke</code></td>
+<td>Needs tests</td>
+<td>Creates a kind cluster with ingress-nginx, builds and loads local images, applies the kustomization, port-forwards the ingress, runs the smoke test and uploads diagnostics on failure</td>
+</tr>
+<tr>
+<td><code>deploy-remote</code></td>
+<td>Push to main</td>
+<td>Optional CD with <code>environment: production</code>; skipped with a notice if <code>KUBE_CONFIG</code> is absent. Copies <code>infra/k8s</code>, retags the six images to the commit's GHCR tags, applies, waits for rollouts and sets up the GHCR pull secret</td>
+</tr>
+</tbody>
+</table>
+<p>Validation performed locally: <code>actionlint</code> with shellcheck on the workflow, <code>kubectl kustomize</code> and client dry-run on the 47 objects (plus kubeconform strict for the 30 app objects before monitoring was added), compose integration tests, and a live Kubernetes deploy with smoke. After the environment restart, a final check confirmed 19 Karvan pods plus ingress-nginx Running, 8/8 scrape targets up, and the integration and smoke tests passing again. The workflow itself has not executed on GitHub-hosted runners because this copy was not pushed; the report states that plainly.</p>
+<h2 class="chapter" id="8-decisions-and-alternatives">8. Decisions and alternatives</h2>
+<table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Chosen</th>
+<th>Main reason</th>
+<th>Cost / alternative</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Database per service</td>
+<td>PostgreSQL ×4, MongoDB ×1</td>
+<td>Matches data shape and ownership; isolates failures</td>
+<td>More containers; cross-service joins replaced by API calls or snapshots</td>
+</tr>
+<tr>
+<td>API style</td>
+<td>REST + OpenAPI</td>
+<td>Assignment allows REST or gRPC; HTTP is easy to inspect and demo</td>
+<td>No generated typed client; gRPC would be more efficient internally</td>
+</tr>
+<tr>
+<td>Checkout-to-payment</td>
+<td>Synchronous REST with retries and breaker</td>
+<td>The customer needs an immediate outcome</td>
+<td>Caller waits while retries run; a saga would let checkout return earlier but adds compensation</td>
+</tr>
+<tr>
+<td>Payment idempotency</td>
+<td>Required key plus unique DB constraint</td>
+<td>Retry and duplicate-submit safety with one small table</td>
+<td>Requires callers to choose a stable key; Order uses its order id</td>
+</tr>
+<tr>
+<td>Asynchronous delivery</td>
+<td>Transactional outbox + RabbitMQ + idempotent consumer</td>
+<td>No lost or duplicated email from a crash or retry</td>
+<td>Extra table/thread; single-publisher throughput limited (seen under load)</td>
+</tr>
+<tr>
+<td>Order/Product coupling</td>
+<td>Snapshot names and prices in <code>order_items</code></td>
+<td>Historical orders stay stable; catalog can change freely</td>
+<td>Order must call Product at checkout; no live price updates on old orders</td>
+</tr>
+<tr>
+<td>Local secrets</td>
+<td>Committed demo values, separate Secret object</td>
+<td>One-command reproducibility for assessment</td>
+<td>Not production-safe; replace with a manager and rotate</td>
+</tr>
+<tr>
+<td>Edge</td>
+<td>NGINX gateway + ingress-nginx</td>
+<td>One routing table shared by Compose and Kubernetes; ingress requirement met</td>
+<td>Two proxy hops; no rate limiting or auth offload in the gateway</td>
+</tr>
+<tr>
+<td>Metrics</td>
+<td>Prometheus pull + Grafana + Alertmanager</td>
+<td>Required stack; one dashboard and alert file reused across Compose and K8s</td>
+<td>Single Prometheus; no long-term storage or HA</td>
+</tr>
+</tbody>
+</table>
+<p>Not chosen: Kafka (RabbitMQ is lighter for one producer and one consumer), a service mesh such as Istio (the one critical call path is handled by a small explicit breaker), gRPC (REST is simpler for assessment and Swagger), CQRS/event sourcing (the read patterns do not justify it), and a full checkout saga (the synchronous flow plus outbox is easier to reason about for five services).</p>
+<h2 id="appendix-a-configuration-reference">Appendix A. Configuration reference</h2>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Used by</th>
+<th>Default in Compose / Kubernetes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DATABASE_URL</code></td>
+<td>User, Order, Payment, Notification</td>
+<td>Per-service <code>postgresql+psycopg://karvan:&lt;password&gt;@&lt;service&gt;-db:5432/karvan_&lt;domain&gt;</code></td>
+</tr>
+<tr>
+<td><code>MONGO_URL</code>, <code>MONGO_DB</code></td>
+<td>Product</td>
+<td><code>mongodb://karvan:&lt;password&gt;@product-db:27017/karvan_products?authSource=admin</code>, <code>karvan_products</code></td>
+</tr>
+<tr>
+<td><code>JWT_SECRET</code>, <code>JWT_ISSUER</code></td>
+<td>All services</td>
+<td>Shared demo secret; issuer <code>karvan-user-service</code></td>
+</tr>
+<tr>
+<td><code>ADMIN_EMAIL</code>, <code>ADMIN_PASSWORD</code>, <code>SEED_ADMIN</code></td>
+<td>User</td>
+<td><code>admin@karvan.store</code>, demo password, <code>true</code></td>
+</tr>
+<tr>
+<td><code>SEED_CATALOG</code></td>
+<td>Product</td>
+<td><code>true</code> (16 seed products when the collection is empty)</td>
+</tr>
+<tr>
+<td><code>PRODUCT_SERVICE_URL</code>, <code>PAYMENT_SERVICE_URL</code></td>
+<td>Order</td>
+<td><code>http://product-service:8002</code>, <code>http://payment-service:8004</code></td>
+</tr>
+<tr>
+<td><code>UPSTREAM_TIMEOUT_SECONDS</code>, <code>PRODUCT_MAX_ATTEMPTS</code>, <code>PAYMENT_MAX_ATTEMPTS</code>, <code>PAYMENT_BACKOFF_BASE_SECONDS</code></td>
+<td>Order</td>
+<td><code>1.5</code>, <code>2</code>, <code>3</code>, <code>0.2</code></td>
+</tr>
+<tr>
+<td><code>CIRCUIT_FAILURE_THRESHOLD</code>, <code>CIRCUIT_RECOVERY_SECONDS</code></td>
+<td>Order</td>
+<td><code>3</code>, <code>15.0</code></td>
+</tr>
+<tr>
+<td><code>SHIPPING_FLAT_CENTS</code>, <code>FREE_SHIPPING_THRESHOLD_CENTS</code></td>
+<td>Order</td>
+<td><code>599</code>, <code>10000</code></td>
+</tr>
+<tr>
+<td><code>PAYMENT_TIMEOUT_DELAY_SECONDS</code></td>
+<td>Payment</td>
+<td><code>4.0</code></td>
+</tr>
+<tr>
+<td><code>RABBITMQ_URL</code>, <code>RABBITMQ_ENABLED</code></td>
+<td>Order, Notification</td>
+<td><code>amqp://karvan:&lt;password&gt;@rabbitmq:5672/%2F</code>, <code>true</code></td>
+</tr>
+<tr>
+<td><code>OUTBOX_PUBLISHER_ENABLED</code>, <code>OUTBOX_POLL_INTERVAL_SECONDS</code></td>
+<td>Order</td>
+<td><code>true</code>, <code>1.0</code></td>
+</tr>
+<tr>
+<td><code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_FROM</code>, <code>SMTP_STARTTLS</code></td>
+<td>Notification</td>
+<td><code>mailpit</code>, <code>1025</code>, <code>Karvan &lt;orders@karvan.store&gt;</code>, <code>false</code></td>
+</tr>
+<tr>
+<td><code>GF_SECURITY_ADMIN_PASSWORD</code>, <code>GF_AUTH_ANONYMOUS_ENABLED</code></td>
+<td>Grafana</td>
+<td>demo password, <code>true</code> (Viewer)</td>
+</tr>
+</tbody>
+</table>
+<p>The full env lists for every Deployment are in <code>infra/k8s/*-service.yaml</code> and <code>docker-compose.yml</code>; defaults and validation live in each service's <code>config.py</code>. All values are local demo settings.</p>
+</main></body></html>

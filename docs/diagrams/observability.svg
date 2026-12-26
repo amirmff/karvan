@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 720" width="1500" height="720" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">Karvan observability and alerting</title>
+  <desc id="diagram-desc">Observability of Karvan: Prometheus scrapes GET /metrics on the five services every 5 s, evaluates ten alert rules every 5 s and feeds Grafana (port 3000, datasource uid karvan-prom, anonymous Viewer). Firing and resolved alerts go to Alertmanager on 9093, which emails oncall@karvan.store through Mailpit SMTP on 1025; Mailpit also receives order emails from Notification Service. Metrics are pulled; logs stay on stdout.</desc>
+  <defs>
+    <style>
+    .s { font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; }
+    .f { font-family: Georgia, 'Times New Roman', serif; }
+    .m { font-family: Consolas, 'Cascadia Mono', 'Courier New', monospace; }
+    
+    </style>
+
+    <filter id="shadow-sm" x="-40%" y="-40%" width="180%" height="200%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <filter id="shadow-md" x="-25%" y="-25%" width="150%" height="160%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+    <pattern id="dotgrid" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="1.25" cy="1.25" r="1" fill="#1F2A30"/>
+    </pattern>
+  </defs>
+  <rect width="1500" height="720" fill="#F8F5EF"/>
+  <rect width="1500" height="720" fill="url(#dotgrid)" opacity="0.05"/>
+<rect x="48" y="31" width="36" height="36" rx="10" fill="#1F2A30" opacity="0.12" filter="url(#shadow-sm)"/><rect x="48" y="28" width="36" height="36" rx="10" fill="#1E6B66"/><rect x="57.2" y="36.6" width="3.5" height="18.8" rx="1.5" fill="#F8F5EF"/><path d="M 62.3 46 L 73.1 36.9 L 73.1 41.5 L 66.7 46 L 73.1 50.5 L 73.1 55.1 Z" fill="#D89A3E"/><text x="96" y="42" class="s" font-size="17.5" font-weight="600" fill="#1E6B66" letter-spacing="2.2" xml:space="preserve">KARVAN  ·  OBSERVABILITY</text><text x="48" y="109.36" class="f" font-size="38" fill="#1F2A30" xml:space="preserve">Metrics, dashboards </text><text x="398" y="109.36" class="f" font-size="38" font-style="italic" fill="#1E6B66" xml:space="preserve">&amp; alerts</text><text x="48" y="143.36" class="s" font-size="20" fill="#3C4A51" xml:space="preserve">Prometheus pulls metrics from every service, Grafana reads them, and Alertmanager emails the rules that fire.</text>
+<text x="1452" y="52" class="s" font-size="15.5" font-weight="600" fill="#1E6B66" text-anchor="end" letter-spacing="2" xml:space="preserve">PULL, NOT PUSH</text>
+<text x="1452" y="79" class="s" font-size="18.5" fill="#3C4A51" text-anchor="end" xml:space="preserve">Prometheus scrapes /metrics; nothing is pushed.</text>
+<text x="1452" y="103" class="s" font-size="18.5" fill="#3C4A51" text-anchor="end" xml:space="preserve">Logs stay on stdout.</text>
+<rect x="48" y="161" width="268" height="94" rx="12" fill="#1F2A30" opacity="0.06" filter="url(#shadow-md)"/><rect x="48" y="156" width="268" height="94" rx="12" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/><text x="64" y="186" class="s" font-size="20" font-weight="600" fill="#1F2A30" xml:space="preserve">User Service</text><rect x="252" y="167" width="50" height="25" rx="6" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.3"/><text x="277" y="184.77" class="m" font-size="15.5" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">8001</text><text x="64" y="211" class="m" font-size="17.5" fill="#5F6C72" xml:space="preserve">job: user-service</text><circle cx="69" cy="232" r="3" fill="#1E6B66"/><text x="79" y="238" class="m" font-size="18" font-weight="700" fill="#1E6B66" xml:space="preserve">GET /metrics</text>
+<rect x="332" y="161" width="268" height="94" rx="12" fill="#1F2A30" opacity="0.06" filter="url(#shadow-md)"/><rect x="332" y="156" width="268" height="94" rx="12" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/><text x="348" y="186" class="s" font-size="20" font-weight="600" fill="#1F2A30" xml:space="preserve">Product Service</text><rect x="536" y="167" width="50" height="25" rx="6" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.3"/><text x="561" y="184.77" class="m" font-size="15.5" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">8002</text><text x="348" y="211" class="m" font-size="17.5" fill="#5F6C72" xml:space="preserve">job: product-service</text><circle cx="353" cy="232" r="3" fill="#1E6B66"/><text x="363" y="238" class="m" font-size="18" font-weight="700" fill="#1E6B66" xml:space="preserve">GET /metrics</text>
+<rect x="616" y="161" width="268" height="94" rx="12" fill="#1F2A30" opacity="0.06" filter="url(#shadow-md)"/><rect x="616" y="156" width="268" height="94" rx="12" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/><text x="632" y="186" class="s" font-size="20" font-weight="600" fill="#1F2A30" xml:space="preserve">Order Service</text><rect x="820" y="167" width="50" height="25" rx="6" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.3"/><text x="845" y="184.77" class="m" font-size="15.5" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">8003</text><text x="632" y="211" class="m" font-size="17.5" fill="#5F6C72" xml:space="preserve">job: order-service</text><circle cx="637" cy="232" r="3" fill="#1E6B66"/><text x="647" y="238" class="m" font-size="18" font-weight="700" fill="#1E6B66" xml:space="preserve">GET /metrics</text>
+<rect x="900" y="161" width="268" height="94" rx="12" fill="#1F2A30" opacity="0.06" filter="url(#shadow-md)"/><rect x="900" y="156" width="268" height="94" rx="12" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/><text x="916" y="186" class="s" font-size="20" font-weight="600" fill="#1F2A30" xml:space="preserve">Payment Service</text><rect x="1104" y="167" width="50" height="25" rx="6" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.3"/><text x="1129" y="184.77" class="m" font-size="15.5" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">8004</text><text x="916" y="211" class="m" font-size="17.5" fill="#5F6C72" xml:space="preserve">job: payment-service</text><circle cx="921" cy="232" r="3" fill="#1E6B66"/><text x="931" y="238" class="m" font-size="18" font-weight="700" fill="#1E6B66" xml:space="preserve">GET /metrics</text>
+<rect x="1184" y="161" width="268" height="94" rx="12" fill="#1F2A30" opacity="0.06" filter="url(#shadow-md)"/><rect x="1184" y="156" width="268" height="94" rx="12" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/><text x="1200" y="186" class="s" font-size="20" font-weight="600" fill="#1F2A30" xml:space="preserve">Notification Service</text><rect x="1388" y="167" width="50" height="25" rx="6" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.3"/><text x="1413" y="184.77" class="m" font-size="15.5" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">8005</text><text x="1200" y="211" class="m" font-size="17.5" fill="#5F6C72" xml:space="preserve">job: notification-service</text><circle cx="1205" cy="232" r="3" fill="#1E6B66"/><text x="1215" y="238" class="m" font-size="18" font-weight="700" fill="#1E6B66" xml:space="preserve">GET /metrics</text>
+<line x1="182" y1="250" x2="182" y2="290" stroke="#1E6B66" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="182" cy="290" r="2.8" fill="#1E6B66"/>
+<line x1="466" y1="250" x2="466" y2="290" stroke="#1E6B66" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="466" cy="290" r="2.8" fill="#1E6B66"/>
+<line x1="750" y1="250" x2="750" y2="290" stroke="#1E6B66" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="750" cy="290" r="2.8" fill="#1E6B66"/>
+<line x1="1034" y1="250" x2="1034" y2="290" stroke="#1E6B66" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="1034" cy="290" r="2.8" fill="#1E6B66"/>
+<line x1="1318" y1="250" x2="1318" y2="290" stroke="#1E6B66" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="1318" cy="290" r="2.8" fill="#1E6B66"/>
+<line x1="182" y1="290" x2="1318" y2="290" stroke="#1E6B66" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="777" y="274" width="230.01" height="32" rx="16" fill="#F8F5EF"/><text x="892" y="296.21" class="s" font-size="18" font-weight="600" fill="#164F4B" text-anchor="middle" xml:space="preserve">scrape /metrics every 5 s</text>
+<path d="M 560 290 L 560 335.2" fill="none" stroke="#1E6B66" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="560,343 555,333 565,333" fill="#1E6B66" stroke="#1E6B66" stroke-width="1" stroke-linejoin="round"/>
+<circle cx="560" cy="290" r="3.4" fill="#1E6B66"/>
+<rect x="48" y="351" width="264" height="160" rx="12" fill="#1F2A30" opacity="0.06" filter="url(#shadow-md)"/><rect x="48" y="346" width="264" height="160" rx="12" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/><text x="64" y="380" class="s" font-size="23" font-weight="600" fill="#1F2A30" xml:space="preserve">Grafana</text><rect x="248" y="361" width="50" height="25" rx="6" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.3"/><text x="273" y="378.77" class="m" font-size="15.5" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">3000</text>
+<text x="64" y="410" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">Karvan overview dashboard</text><text x="64" y="433" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">anonymous Viewer access</text><text x="64" y="456" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">datasource: Prometheus</text><text x="64" y="479" class="m" font-size="18" fill="#3C4A51" xml:space="preserve">uid: karvan-prom</text>
+<rect x="396" y="351" width="320" height="160" rx="12" fill="#1F2A30" opacity="0.06" filter="url(#shadow-md)"/><rect x="396" y="346" width="320" height="160" rx="12" fill="#F3F8F6" stroke="#A9C8C2" stroke-width="1.6"/><text x="412" y="380" class="s" font-size="23" font-weight="600" fill="#1F2A30" xml:space="preserve">Prometheus</text><rect x="652" y="361" width="50" height="25" rx="6" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.3"/><text x="677" y="378.77" class="m" font-size="15.5" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">9090</text>
+<text x="412" y="410" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">scrapes 5 jobs every 5 s</text><text x="412" y="433" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">path /metrics · timeout 3 s</text><text x="412" y="456" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">evaluates alert rules every 5 s</text><text x="412" y="479" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">sends firing + resolved alerts</text>
+<rect x="820" y="351" width="320" height="160" rx="12" fill="#1F2A30" opacity="0.06" filter="url(#shadow-md)"/><rect x="820" y="346" width="320" height="160" rx="12" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/><text x="836" y="380" class="s" font-size="23" font-weight="600" fill="#1F2A30" xml:space="preserve">Alertmanager</text><rect x="1076" y="361" width="50" height="25" rx="6" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.3"/><text x="1101" y="378.77" class="m" font-size="15.5" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">9093</text>
+<text x="836" y="410" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">groups by alertname + service</text><text x="836" y="433" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">emails oncall@karvan.store</text><text x="836" y="456" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">SMTP → mailpit:1025</text><text x="836" y="479" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">firing + resolved notices</text>
+<rect x="1210" y="351" width="242" height="160" rx="12" fill="#1F2A30" opacity="0.06" filter="url(#shadow-md)"/><rect x="1210" y="346" width="242" height="160" rx="12" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/><text x="1226" y="380" class="s" font-size="23" font-weight="600" fill="#1F2A30" xml:space="preserve">Mailpit</text><rect x="1388" y="361" width="50" height="25" rx="6" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.3"/><text x="1413" y="378.77" class="m" font-size="15.5" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">8025</text>
+<text x="1226" y="410" class="m" font-size="18" fill="#3C4A51" xml:space="preserve">SMTP :1025 · UI :8025</text><text x="1226" y="433" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">order emails + alerts</text><text x="1226" y="456" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">local inbox, no relay</text>
+<path d="M 312 430 L 388.2 430" fill="none" stroke="#1E6B66" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="396,430 386,435 386,425" fill="#1E6B66" stroke="#1E6B66" stroke-width="1" stroke-linejoin="round"/>
+<text x="354" y="420" class="s" font-size="18" fill="#5F6C72" text-anchor="middle" xml:space="preserve">queries</text>
+<path d="M 716 430 L 812.2 430" fill="none" stroke="#1E6B66" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="820,430 810,435 810,425" fill="#1E6B66" stroke="#1E6B66" stroke-width="1" stroke-linejoin="round"/>
+<text x="768" y="420" class="s" font-size="18" fill="#5F6C72" text-anchor="middle" xml:space="preserve">firing alerts</text>
+<path d="M 1140 430 L 1202.2 430" fill="none" stroke="#1E6B66" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="1210,430 1200,435 1200,425" fill="#1E6B66" stroke="#1E6B66" stroke-width="1" stroke-linejoin="round"/>
+<text x="1175" y="420" class="s" font-size="18" fill="#5F6C72" text-anchor="middle" xml:space="preserve">SMTP</text>
+<path d="M 1434 250 L 1434 334.42" fill="none" stroke="#A86F22" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6"/><polygon points="1434,343 1428.6,332 1439.4,332" fill="#A86F22" stroke="#A86F22" stroke-width="1" stroke-linejoin="round"/>
+<text x="1420" y="319" class="s" font-size="18" fill="#5F6C72" text-anchor="end" xml:space="preserve">order emails</text>
+<rect x="48" y="527" width="1404" height="154" rx="12" fill="#1F2A30" opacity="0.06" filter="url(#shadow-md)"/><rect x="48" y="522" width="1404" height="154" rx="12" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/>
+<text x="72" y="554" class="s" font-size="21.5" font-weight="600" fill="#1F2A30" xml:space="preserve">Alert rules</text>
+<text x="186.01" y="554" class="s" font-size="18.5" fill="#5F6C72" xml:space="preserve">evaluated by Prometheus every 5 s</text>
+<circle cx="1212" cy="548" r="4.5" fill="#BF5B3C"/>
+<text x="1223" y="554" class="s" font-size="17.5" fill="#3C4A51" xml:space="preserve">critical</text>
+<circle cx="1320" cy="548" r="4.5" fill="#D89A3E"/>
+<text x="1331" y="554" class="s" font-size="17.5" fill="#3C4A51" xml:space="preserve">warning</text>
+<circle cx="77" cy="580" r="4.2" fill="#BF5B3C"/>
+<text x="92" y="586" class="m" font-size="19" fill="#1F2A30" xml:space="preserve">KarvanServiceDown</text>
+<text x="488" y="586" class="s" font-size="16.5" fill="#5F6C72" text-anchor="end" xml:space="preserve">for 30s</text>
+<circle cx="537" cy="580" r="4.2" fill="#D89A3E"/>
+<text x="552" y="586" class="m" font-size="19" fill="#1F2A30" xml:space="preserve">KarvanReplicaDown</text>
+<text x="948" y="586" class="s" font-size="16.5" fill="#5F6C72" text-anchor="end" xml:space="preserve">for 30s</text>
+<circle cx="997" cy="580" r="4.2" fill="#D89A3E"/>
+<text x="1012" y="586" class="m" font-size="19" fill="#1F2A30" xml:space="preserve">KarvanHighErrorRate</text>
+<text x="1408" y="586" class="s" font-size="16.5" fill="#5F6C72" text-anchor="end" xml:space="preserve">for 2m</text>
+<circle cx="77" cy="602" r="4.2" fill="#D89A3E"/>
+<text x="92" y="608" class="m" font-size="19" fill="#1F2A30" xml:space="preserve">KarvanHighLatencyP95</text>
+<text x="488" y="608" class="s" font-size="16.5" fill="#5F6C72" text-anchor="end" xml:space="preserve">for 2m</text>
+<circle cx="537" cy="602" r="4.2" fill="#D89A3E"/>
+<text x="552" y="608" class="m" font-size="19" fill="#1F2A30" xml:space="preserve">KarvanPaymentFailureRateHigh</text>
+<text x="948" y="608" class="s" font-size="16.5" fill="#5F6C72" text-anchor="end" xml:space="preserve">for 2m</text>
+<circle cx="997" cy="602" r="4.2" fill="#D89A3E"/>
+<text x="1012" y="608" class="m" font-size="19" fill="#1F2A30" xml:space="preserve">KarvanCircuitBreakerOpen</text>
+<text x="1408" y="608" class="s" font-size="16.5" fill="#5F6C72" text-anchor="end" xml:space="preserve">for 20s</text>
+<circle cx="77" cy="624" r="4.2" fill="#D89A3E"/>
+<text x="92" y="630" class="m" font-size="19" fill="#1F2A30" xml:space="preserve">KarvanOutboxBacklog</text>
+<text x="488" y="630" class="s" font-size="16.5" fill="#5F6C72" text-anchor="end" xml:space="preserve">for 1m</text>
+<circle cx="537" cy="624" r="4.2" fill="#D89A3E"/>
+<text x="552" y="630" class="m" font-size="19" fill="#1F2A30" xml:space="preserve">KarvanNotificationConsumerDown</text>
+<text x="948" y="630" class="s" font-size="16.5" fill="#5F6C72" text-anchor="end" xml:space="preserve">for 1m</text>
+<circle cx="997" cy="624" r="4.2" fill="#D89A3E"/>
+<text x="1012" y="630" class="m" font-size="19" fill="#1F2A30" xml:space="preserve">KarvanHighMemoryUsage</text>
+<text x="1408" y="630" class="s" font-size="16.5" fill="#5F6C72" text-anchor="end" xml:space="preserve">for 5m</text>
+<circle cx="77" cy="646" r="4.2" fill="#D89A3E"/>
+<text x="92" y="652" class="m" font-size="19" fill="#1F2A30" xml:space="preserve">KarvanHighCpuUsage</text>
+<text x="488" y="652" class="s" font-size="16.5" fill="#5F6C72" text-anchor="end" xml:space="preserve">for 5m</text>
+<line x1="48" y1="688" x2="1452" y2="688" stroke="#CFC7B7" stroke-width="1.2" stroke-linecap="round" opacity="0.9"/>
+<text x="48" y="705" class="s" font-size="16.5" fill="#5F6C72" xml:space="preserve">The NGINX gateway exposes no /metrics endpoint and is not scraped.</text>
+<text x="1452" y="705" class="s" font-size="16.5" fill="#5F6C72" text-anchor="end" xml:space="preserve">Prometheus 2.55.1 · Grafana 11.4.0 · Alertmanager 0.27.0</text>
+</svg>

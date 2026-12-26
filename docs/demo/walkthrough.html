@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280, initial-scale=1">
+<title>Karvan — Project Walkthrough</title>
+<style>
+  :root {
+    --paper: #f8f5ef;
+    --paper2: #fcfaf6;
+    --ink: #1f2a30;
+    --ink2: #3f4d54;
+    --muted: #6c7a7f;
+    --line: #dcd5c8;
+    --teal: #1e6b66;
+    --teal-soft: #dfede8;
+    --teal-deep: #164f4c;
+    --amber: #c78a2e;
+    --amber-soft: #f6e8cd;
+    --terra: #bf5b3c;
+    --terra-soft: #f5dfd5;
+    --dark: #1b2428;
+    --dark-line: rgba(255, 255, 255, 0.11);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 1280px; height: 720px;
+    overflow: hidden; background: var(--paper);
+  }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+  }
+  #stage {
+    position: relative; width: 1280px; height: 720px; overflow: hidden;
+    background:
+      radial-gradient(820px 470px at 92% -4%, rgba(216, 154, 62, 0.13), transparent 68%),
+      radial-gradient(800px 560px at -3% 104%, rgba(30, 107, 102, 0.09), transparent 66%),
+      var(--paper);
+  }
+  #grid {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(circle at 1px 1px, rgba(31, 42, 48, 0.10) 1px, transparent 1.4px);
+    background-size: 27px 27px;
+    opacity: 0.55;
+    -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0.85), rgba(0,0,0,0.35));
+            mask-image: linear-gradient(180deg, rgba(0,0,0,0.85), rgba(0,0,0,0.35));
+  }
+
+  /* ---------- chrome ---------- */
+  #topbar {
+    position: absolute; left: 64px; right: 64px; top: 27px; z-index: 6;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; line-height: 1; font-weight: 700; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--ink);
+  }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .brand-dot {
+    width: 9px; height: 9px; border-radius: 50%; background: var(--teal);
+    box-shadow: 0 0 0 3px rgba(30, 107, 102, 0.13);
+  }
+  #chapter { color: var(--muted); font-weight: 600; letter-spacing: 0.16em; }
+  #footer {
+    position: absolute; left: 64px; right: 64px; bottom: 21px; z-index: 6;
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 11px; color: var(--muted); letter-spacing: 0.035em;
+  }
+  #footer b { color: var(--ink2); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; font-size: 10px; }
+  #progress {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 4px; z-index: 7;
+    background: rgba(31, 42, 48, 0.09);
+  }
+  #progressFill {
+    height: 100%; width: 0;
+    background: linear-gradient(90deg, var(--teal) 0%, var(--teal) 56%, var(--amber) 100%);
+  }
+
+  /* ---------- scenes & shared type ---------- */
+  .scene {
+    position: absolute; inset: 0; z-index: 3;
+    padding: 84px 64px 56px;
+    opacity: 0; visibility: hidden;
+    will-change: opacity, transform;
+  }
+  .eyebrow {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 11.5px; line-height: 1; font-weight: 700;
+    letter-spacing: 0.19em; text-transform: uppercase; color: var(--teal);
+    margin-bottom: 11px;
+  }
+  .eyebrow::before { content: ""; width: 24px; height: 1.5px; background: currentColor; }
+  .title {
+    font-family: Georgia, "Times New Roman", serif; font-weight: 400;
+    font-size: 46px; line-height: 1.06; letter-spacing: -0.018em;
+    margin: 0 0 8px; color: var(--ink);
+  }
+  .lede { font-size: 17px; line-height: 1.45; color: var(--ink2); margin: 0; max-width: 960px; }
+  .body { margin-top: 16px; position: relative; }
+  .accent { color: var(--teal); }
+  .amber { color: var(--amber); }
+  .mono { font-family: Consolas, "Cascadia Mono", "Courier New", monospace; }
+
+  /* ---------- scene 1 : title ---------- */
+  .s1-kicker {
+    position: absolute; left: 64px; top: 128px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--teal);
+  }
+  .s1-title {
+    position: absolute; left: 55px; top: 148px; margin: 0;
+    font-family: Georgia, "Times New Roman", serif; font-weight: 400;
+    font-size: 176px; line-height: 0.9; letter-spacing: -0.05em; color: var(--ink);
+  }
+  .s1-rule { position: absolute; left: 68px; top: 322px; width: 76px; height: 4px; background: var(--amber); }
+  .s1-sub {
+    position: absolute; left: 64px; top: 347px;
+    font-family: Georgia, "Times New Roman", serif; font-size: 35px; line-height: 1.24;
+    letter-spacing: -0.01em; color: var(--ink);
+  }
+  .s1-sub-muted { color: var(--ink2); font-style: italic; }
+  .s1-meta { position: absolute; left: 64px; top: 500px; }
+  .s1-name { font-size: 19px; font-weight: 600; letter-spacing: 0.01em; }
+  .s1-meta-line { margin-top: 5px; font-size: 12.5px; color: var(--muted); letter-spacing: 0.025em; }
+  .s1-index { position: absolute; left: 864px; top: 132px; width: 352px; }
+  .index-label { font-size: 10px; font-weight: 700; letter-spacing: 0.2em; color: var(--muted); margin-bottom: 8px; }
+  .index-row {
+    display: flex; align-items: baseline; gap: 12px;
+    padding: 13px 0 11px; border-top: 1px solid var(--line);
+  }
+  .idx { width: 22px; font: 700 10.5px/1 Consolas, monospace; color: var(--teal); letter-spacing: 0.05em; }
+  .idx-name { flex: 1; font-family: Georgia, serif; font-size: 25px; line-height: 1; letter-spacing: -0.01em; }
+  .idx-path { font: 11px/1 Consolas, monospace; color: var(--muted); letter-spacing: 0.01em; }
+  .s1-bottom {
+    position: absolute; left: 64px; top: 594px;
+    font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted);
+  }
+  .s1-bottom span { color: var(--amber); margin: 0 7px; }
+
+  /* ---------- scene 2 : architecture ---------- */
+  .arch { position: relative; width: 1152px; height: 452px; }
+  .arch-lines { position: absolute; inset: 0; width: 1152px; height: 452px; overflow: visible; }
+  .arch-lines .draw { fill: none; stroke: var(--teal); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+  .arch-lines .bus { stroke: #93a6a2; stroke-width: 1.5; }
+  .node {
+    position: absolute; z-index: 2; background: var(--paper2);
+    border: 1px solid var(--line); border-radius: 11px;
+    box-shadow: 0 9px 24px rgba(31, 42, 48, 0.065);
+    padding: 12px 15px;
+  }
+  .node .n-name { font-size: 17px; font-weight: 650; line-height: 1.1; letter-spacing: -0.005em; }
+  .node .n-sub { margin-top: 4px; font: 10.5px/1.3 Consolas, monospace; color: var(--muted); }
+  .node.client { left: 0; top: 14px; width: 128px; height: 64px; }
+  .node.gateway {
+    left: 448px; top: 14px; width: 256px; height: 64px;
+    border-color: rgba(30, 107, 102, 0.42); background: linear-gradient(180deg, #fdfcf9, #f7fbf8);
+  }
+  .node.gateway .n-name { color: var(--teal-deep); }
+  .svc {
+    position: absolute; z-index: 2; top: 148px; width: 208px; height: 110px;
+    background: var(--paper2); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px 11px;
+    box-shadow: 0 9px 24px rgba(31, 42, 48, 0.065);
+  }
+  .svc .svc-name { font-family: Georgia, serif; font-size: 22px; line-height: 1.05; letter-spacing: -0.01em; }
+  .svc .svc-meta { margin-top: 4px; font: 10.5px/1.2 Consolas, monospace; color: var(--muted); }
+  .svc .db {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 9px;
+    padding: 3px 8px 4px; border-radius: 5px; font: 10.5px/1 Consolas, monospace;
+    background: var(--teal-soft); color: var(--teal-deep);
+  }
+  .svc .db.mongo { background: var(--amber-soft); color: #7a5416; }
+  .svc .db i { display: block; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.8; }
+  .svc.order { border-color: rgba(30, 107, 102, 0.52); box-shadow: 0 10px 26px rgba(30, 107, 102, 0.10); }
+  .svc.order::after {
+    content: "ORCHESTRATOR"; position: absolute; right: 12px; top: 13px;
+    font: 700 7.5px/1 "Segoe UI", sans-serif; letter-spacing: 0.12em; color: var(--teal);
+    padding: 4px 6px; border: 1px solid rgba(30, 107, 102, 0.27); border-radius: 4px; background: #f8fcfa;
+  }
+  .panel {
+    position: absolute; top: 290px; height: 152px; padding: 14px 18px 13px;
+    border-radius: 12px; border: 1px solid var(--line); background: var(--paper2);
+  }
+  .panel.sync { left: 0; width: 567px; border-color: rgba(30, 107, 102, 0.25); background: linear-gradient(180deg, #fcfbf7, #f7faf7); }
+  .panel.async { left: 585px; width: 567px; border-color: rgba(199, 138, 46, 0.33); background: linear-gradient(180deg, #fdfbf6, #fbf6ea); }
+  .p-label { display: flex; align-items: center; gap: 8px; font-size: 10px; font-weight: 700; letter-spacing: 0.17em; text-transform: uppercase; color: var(--teal); }
+  .panel.async .p-label { color: #96651e; }
+  .p-label i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .p-flow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 9px; margin-top: 12px; }
+  .fchip {
+    display: inline-flex; align-items: center; height: 27px; padding: 0 11px;
+    border-radius: 6px; background: #ffffff; border: 1px solid rgba(31, 42, 48, 0.14);
+    font-size: 13px; font-weight: 600; letter-spacing: -0.005em;
+  }
+  .panel.async .fchip { background: #fffdf9; border-color: rgba(150, 101, 30, 0.24); }
+  .fa { font-size: 17px; line-height: 1; color: var(--teal); }
+  .panel.async .fa { color: #a8742b; }
+  .p-line { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .p-note { font-size: 12.5px; color: var(--ink2); line-height: 1.35; }
+  .p-foot { margin-top: 10px; font-size: 11px; line-height: 1.45; color: var(--muted); }
+  .p-foot code { font: 10.5px Consolas, monospace; color: var(--ink2); }
+
+  /* ---------- scene 3 : checkout ---------- */
+  .pipe { display: flex; align-items: stretch; height: 166px; }
+  .step {
+    position: relative; width: 202px; height: 166px; padding: 13px 15px 12px;
+    background: var(--paper2); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 8px 22px rgba(31, 42, 48, 0.055);
+    transition: none;
+  }
+  .step.spot { border-color: rgba(30, 107, 102, 0.62); background: #fcfbf6; box-shadow: 0 13px 28px rgba(30, 107, 102, 0.13); }
+  .chev { width: 35.5px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--teal); }
+  .step-top { display: flex; align-items: center; justify-content: space-between; }
+  .stepnum {
+    display: inline-flex; width: 25px; height: 25px; align-items: center; justify-content: center;
+    border-radius: 50%; background: var(--teal-soft); color: var(--teal-deep);
+    font: 700 10.5px/1 Consolas, monospace;
+  }
+  .steptag { font: 700 9px/1 "Segoe UI", sans-serif; letter-spacing: 0.15em; color: var(--muted); }
+  .step h3 { margin: 12px 0 6px; font-size: 17.5px; font-weight: 650; line-height: 1.18; letter-spacing: -0.01em; }
+  .step p { margin: 0; font-size: 12.7px; line-height: 1.42; color: var(--ink2); }
+  .step-foot {
+    position: absolute; left: 15px; right: 13px; bottom: 11px;
+    font: 10px/1.25 Consolas, monospace; color: var(--teal); letter-spacing: -0.01em;
+  }
+  .lower { display: flex; gap: 18px; margin-top: 22px; height: 244px; }
+  .term {
+    width: 590px; height: 244px; border-radius: 12px; overflow: hidden;
+    background: var(--dark); color: #e8ece9;
+    box-shadow: 0 16px 36px rgba(27, 36, 40, 0.22);
+  }
+  .term-bar {
+    height: 35px; padding: 0 16px; display: flex; align-items: center; gap: 6px;
+    border-bottom: 1px solid var(--dark-line);
+    background: rgba(255, 255, 255, 0.025);
+  }
+  .tdot { width: 7px; height: 7px; border-radius: 50%; background: #4b5a5f; }
+  .term-title { margin-left: 8px; font: 700 9px/1 "Segoe UI", sans-serif; letter-spacing: 0.16em; color: #97a6a4; text-transform: uppercase; }
+  .term-body { padding: 13px 20px 0; font: 12.6px/1.76 Consolas, "Cascadia Mono", monospace; white-space: pre; }
+  .term-body .prompt { color: #869b98; }
+  .term-body .ok { color: #8bd6c9; font-weight: 700; }
+  .term-body .dim { color: #91a3a0; }
+  .term-body .cmd { color: #f1f3ef; }
+  .retry-card {
+    width: 544px; height: 244px; padding: 17px 20px 15px;
+    background: var(--paper2); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(31, 42, 48, 0.055);
+  }
+  .r-kicker { font-size: 9.5px; font-weight: 700; letter-spacing: 0.17em; text-transform: uppercase; color: #96651e; }
+  .r-title { margin-top: 7px; font-family: Georgia, serif; font-size: 23px; line-height: 1.12; letter-spacing: -0.01em; }
+  .r-steps { display: flex; flex-direction: column; gap: 7px; margin-top: 11px; }
+  .r-step { display: flex; align-items: flex-start; gap: 9px; font-size: 12.8px; line-height: 1.35; color: var(--ink2); }
+  .r-step b { flex: 0 0 auto; display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center; margin-top: 0; border-radius: 50%; background: var(--amber-soft); color: #765018; font: 700 9px/1 Consolas, monospace; }
+  .r-step code { font: 11px Consolas, monospace; color: var(--ink); }
+  .r-foot { display: flex; gap: 8px; margin-top: 12px; }
+  .r-pill { padding: 5px 11px; border-radius: 20px; background: var(--teal-soft); color: var(--teal-deep); font-size: 11px; font-weight: 600; }
+  .r-pill.arrow { background: transparent; padding: 5px 0; color: var(--muted); font-weight: 400; }
+
+  /* ---------- scene 4 : verification ---------- */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; height: 160px; }
+  .stat-card {
+    height: 160px; padding: 13px 17px 12px; border-radius: 12px;
+    background: var(--paper2); border: 1px solid var(--line);
+    box-shadow: 0 8px 22px rgba(31, 42, 48, 0.05);
+  }
+  .stat-head { display: flex; align-items: center; gap: 11px; }
+  .stat-num { font-family: Georgia, serif; font-size: 47px; line-height: 1; letter-spacing: -0.02em; color: var(--ink); }
+  .stat-num.pass { font-size: 37px; letter-spacing: 0.02em; color: var(--teal); padding-top: 6px; }
+  .stat-label { font-size: 10.5px; line-height: 1.42; font-weight: 700; letter-spacing: 0.11em; text-transform: uppercase; color: var(--ink2); }
+  .stat-sub { margin-top: 5px; font-size: 12.3px; color: var(--teal-deep); font-weight: 600; }
+  .stat-break { margin-top: 5px; font-size: 11.1px; line-height: 1.42; color: var(--muted); }
+  .term.wide { width: 1152px; height: 196px; }
+  .term-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; padding: 12px 20px 0; }
+  .term-cols .term-body { padding: 0; font-size: 12.2px; line-height: 1.68; white-space: pre; }
+  .fineprint { margin-top: 11px; font-size: 11.5px; color: var(--muted); letter-spacing: 0.005em; }
+
+  /* ---------- scene 5 : load ---------- */
+  .load-grid { display: flex; gap: 20px; align-items: flex-start; }
+  .chart-card {
+    width: 832px; height: 456px; border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--line); background: var(--paper2);
+    box-shadow: 0 14px 32px rgba(31, 42, 48, 0.09);
+  }
+  .chart-card img { display: block; width: 832px; height: auto; }
+  .load-kpis { width: 300px; height: 456px; display: flex; flex-direction: column; }
+  .load-kpi { height: 78px; padding: 7px 0 0 2px; border-bottom: 1px solid var(--line); }
+  .load-kpi:first-child { border-top: 1px solid var(--line); }
+  .kpi-num { font-family: Georgia, serif; font-size: 39px; line-height: 1.05; letter-spacing: -0.02em; color: var(--ink); }
+  .kpi-line { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; }
+  .kpi-label { font-size: 9.6px; font-weight: 700; letter-spacing: 0.13em; text-transform: uppercase; color: var(--ink2); }
+  .kpi-detail { font-size: 11.7px; color: var(--muted); }
+  .load-note {
+    margin-top: 13px; padding: 11px 13px 12px; border-radius: 10px;
+    background: var(--amber-soft); border: 1px solid rgba(199, 138, 46, 0.37);
+  }
+  .ln-title { font-size: 12.5px; font-weight: 700; color: #6e4b15; }
+  .ln-text { margin-top: 4px; font-size: 11.7px; line-height: 1.45; color: #604a2a; }
+
+  /* ---------- scene 6 : observability ---------- */
+  .obs-grid { display: flex; gap: 20px; align-items: flex-start; }
+  .shot-wrap { width: 862px; }
+  .shot {
+    width: 862px; height: 440px; overflow: hidden; border-radius: 13px;
+    background: #101214; border: 1px solid #262c30;
+    box-shadow: 0 18px 38px rgba(20, 25, 28, 0.27);
+  }
+  .shot img { display: block; width: 862px; height: auto; }
+  .shot-cap { margin-top: 8px; font-size: 11px; color: var(--muted); letter-spacing: 0.005em; }
+  .obs-side { width: 270px; }
+  .obs-stats { display: flex; flex-direction: column; }
+  .obs-stat { display: flex; align-items: baseline; gap: 10px; padding: 9px 0 8px; border-bottom: 1px solid var(--line); }
+  .obs-stat:first-child { border-top: 1px solid var(--line); }
+  .obs-n { font-family: Georgia, serif; font-size: 33px; line-height: 1; letter-spacing: -0.02em; color: var(--ink); }
+  .obs-n small { font-size: 15px; color: var(--muted); letter-spacing: 0; }
+  .obs-d { font-size: 12.3px; color: var(--ink2); }
+  .alert-card {
+    margin-top: 14px; padding: 13px 14px 12px; border-radius: 11px;
+    background: linear-gradient(180deg, #fdf8ec, #fbf2df);
+    border: 1px solid rgba(199, 138, 46, 0.4);
+  }
+  .alert-kicker { display: flex; align-items: center; gap: 7px; font-size: 9px; font-weight: 700; letter-spacing: 0.17em; text-transform: uppercase; color: #8a5e1f; }
+  .alert-kicker .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+  .alert-title { margin-top: 7px; font-family: Georgia, serif; font-size: 19px; line-height: 1.15; letter-spacing: -0.01em; }
+  .alert-card p { margin: 6px 0 0; font-size: 11.8px; line-height: 1.46; color: #574730; }
+  .alert-card code { font: 10.3px Consolas, monospace; color: #6d4b18; }
+  .mail-subject { margin-top: 9px; padding: 6px 8px; border-radius: 5px; background: rgba(255, 255, 255, 0.62); border: 1px solid rgba(199, 138, 46, 0.25); font: 9.8px/1.35 Consolas, monospace; color: #5c431f; word-break: break-word; }
+  .mail-meta { margin-top: 5px; font-size: 9.8px; color: #8a6b3e; letter-spacing: 0.02em; }
+  .obs-foot { margin-top: 10px; font-size: 10.2px; line-height: 1.4; color: var(--muted); }
+
+  /* ---------- scene 7 : runtimes ---------- */
+  .run-grid { display: flex; gap: 24px; }
+  .run-card {
+    width: 564px; height: 322px; padding: 16px 20px 14px;
+    border-radius: 12px; background: var(--paper2);
+    border: 1px solid var(--line); box-shadow: 0 9px 24px rgba(31, 42, 48, 0.055);
+  }
+  .run-card.compose { border-top: 3px solid var(--teal); padding-top: 14px; }
+  .run-card.kube { border-top: 3px solid var(--amber); padding-top: 14px; }
+  .run-top { display: flex; align-items: center; justify-content: space-between; }
+  .run-name { font-family: Georgia, serif; font-size: 27px; line-height: 1.1; letter-spacing: -0.012em; }
+  .run-chip { font-size: 8.5px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; padding: 4px 7px; border-radius: 4px; background: var(--teal-soft); color: var(--teal-deep); }
+  .run-card.kube .run-chip { background: var(--amber-soft); color: #765018; }
+  .run-cmd { margin-top: 10px; padding: 7px 10px; border-radius: 6px; background: var(--dark); color: #e4e9e5; font: 12px/1.35 Consolas, monospace; white-space: nowrap; overflow: hidden; }
+  .run-cmd .dollar { color: #8ca09c; margin-right: 6px; }
+  .run-stat { display: flex; align-items: baseline; gap: 9px; margin-top: 6px; }
+  .run-num { font-family: Georgia, serif; font-size: 45px; line-height: 1; letter-spacing: -0.02em; }
+  .run-unit { font-size: 12px; font-weight: 600; letter-spacing: 0.03em; color: var(--ink2); }
+  .run-desc { margin-top: 2px; font-size: 11.8px; line-height: 1.42; color: var(--muted); }
+  .run-checks { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 3px; }
+  .run-checks li { display: flex; align-items: baseline; gap: 7px; font-size: 12px; line-height: 1.35; color: var(--ink2); }
+  .run-checks .tick { color: var(--teal); font-weight: 700; font-size: 11px; }
+  .live-strip {
+    display: flex; align-items: center; gap: 10px; height: 36px; margin-top: 10px;
+    padding: 0 16px; border-radius: 9px; background: var(--teal-soft);
+    border: 1px solid rgba(30, 107, 102, 0.24);
+  }
+  .live-dot {
+    flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--teal); box-shadow: 0 0 0 3px rgba(30, 107, 102, 0.13);
+  }
+  .live-label { flex: 0 0 auto; font-size: 9px; font-weight: 700; letter-spacing: 0.17em; text-transform: uppercase; color: var(--teal-deep); }
+  .live-text { font-size: 12.2px; font-weight: 600; color: var(--teal-deep); letter-spacing: 0.005em; }
+  .live-text span { font-weight: 500; opacity: 0.72; margin: 0 7px; }
+  .ci-strip {
+    display: flex; align-items: center; gap: 16px; height: 74px; margin-top: 12px;
+    padding: 10px 16px; border-radius: 11px; border: 1px solid var(--line);
+    border-left: 3px solid var(--teal); background: rgba(252, 250, 246, 0.75);
+  }
+  .ci-label { flex: 0 0 auto; font-size: 9.5px; font-weight: 700; letter-spacing: 0.17em; text-transform: uppercase; color: var(--teal); }
+  .ci-main { font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: -0.005em; }
+  .ci-sub { margin-top: 4px; font-size: 11px; color: var(--muted); }
+  .ci-sub .warn { color: #8a5e1f; font-weight: 600; }
+
+  /* ---------- scene 8 : closing ---------- */
+  .s8-title {
+    position: absolute; left: 64px; top: 116px; margin: 0;
+    font-family: Georgia, serif; font-weight: 400; font-size: 62px; line-height: 1.06;
+    letter-spacing: -0.025em; color: var(--ink);
+  }
+  .s8-title span { color: var(--ink2); font-style: italic; }
+  .s8-rule { position: absolute; left: 67px; top: 274px; width: 76px; height: 4px; background: var(--amber); }
+  .s8-cards { position: absolute; left: 64px; top: 311px; width: 1152px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .deliverable {
+    height: 145px; padding: 15px 17px 13px; border-radius: 12px;
+    background: var(--paper2); border: 1px solid var(--line);
+    box-shadow: 0 8px 22px rgba(31, 42, 48, 0.05);
+  }
+  .d-kicker { font-size: 8.8px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--teal); }
+  .d-name { margin-top: 10px; font-family: Georgia, serif; font-size: 23px; line-height: 1.1; letter-spacing: -0.012em; }
+  .d-meta { margin-top: 7px; font-size: 12.3px; font-weight: 600; color: var(--ink2); }
+  .d-note { margin-top: 3px; font-size: 11px; line-height: 1.35; color: var(--muted); }
+  .s8-author { position: absolute; left: 64px; right: 64px; top: 512px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .s8-name { font-size: 20px; font-weight: 600; letter-spacing: 0.005em; }
+  .s8-meta { margin-top: 5px; font-size: 12px; color: var(--muted); }
+  .s8-prepared { text-align: right; font-size: 10px; line-height: 1.45; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+  .s8-prepared span { display: block; margin-top: 2px; font-family: Georgia, serif; font-size: 17px; line-height: 1.15; letter-spacing: 0; text-transform: none; color: var(--ink2); }
+  .s8-fin { position: absolute; left: 64px; top: 594px; right: 64px; border-top: 1px solid var(--line); padding-top: 11px; font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+  .s8-fin b { font-weight: 600; color: var(--ink2); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="grid"></div>
+
+  <div id="topbar">
+    <div class="brand"><span class="brand-dot"></span>KARVAN</div>
+    <div id="chapter">CAPTURED WALKTHROUGH</div>
+  </div>
+
+  <!-- ================= scene 1 : title ================= -->
+  <section class="scene s1" data-tag="Title">
+    <div class="s1-kicker" data-in data-delay="0.15" data-dur="0.6">Practical assignment &middot; Microservice architecture</div>
+    <h1 class="s1-title" data-in data-delay="0.3" data-dur="0.85">Karvan<span class="amber">.</span></h1>
+    <div class="s1-rule" data-in="left" data-delay="0.82" data-dur="0.55"></div>
+    <div class="s1-sub" data-in data-delay="0.95" data-dur="0.65">Five services. One checkout.<br><span class="s1-sub-muted">Tested end to end.</span></div>
+    <div class="s1-meta" data-in data-delay="1.35" data-dur="0.6">
+      <div class="s1-name">Amir Mohammad Fayyaz</div>
+      <div class="s1-meta-line">Practical Assignment &middot; December 2026</div>
+    </div>
+    <div class="s1-index">
+      <div class="index-label" data-in data-delay="0.9" data-dur="0.45">Service index</div>
+      <div class="index-row" data-in="right" data-delay="0.98" data-dur="0.45"><span class="idx">01</span><span class="idx-name">User</span><span class="idx-path">/api/auth</span></div>
+      <div class="index-row" data-in="right" data-delay="1.08" data-dur="0.45"><span class="idx">02</span><span class="idx-name">Product</span><span class="idx-path">/api/products</span></div>
+      <div class="index-row" data-in="right" data-delay="1.18" data-dur="0.45"><span class="idx">03</span><span class="idx-name">Order</span><span class="idx-path">/api/orders</span></div>
+      <div class="index-row" data-in="right" data-delay="1.28" data-dur="0.45"><span class="idx">04</span><span class="idx-name">Payment</span><span class="idx-path">/api/payments</span></div>
+      <div class="index-row" data-in="right" data-delay="1.38" data-dur="0.45"><span class="idx">05</span><span class="idx-name">Notification</span><span class="idx-path">/api/notifications</span></div>
+    </div>
+    <div class="s1-bottom" data-in data-delay="1.75" data-dur="0.55">22 REST endpoints <span>&middot;</span> 310 unit tests <span>&middot;</span> 8 integration tests</div>
+  </section>
+
+  <!-- ================= scene 2 : architecture ================= -->
+  <section class="scene s2" data-tag="Architecture">
+    <div class="sh">
+      <div class="eyebrow" data-in data-delay="0.05">Architecture</div>
+      <h2 class="title" data-in data-delay="0.16">One gateway. Five data stores.</h2>
+      <p class="lede" data-in data-delay="0.3">Synchronous calls for checkout; events for everything after the commit.</p>
+    </div>
+    <div class="body arch">
+      <svg class="arch-lines" viewBox="0 0 1152 452" aria-hidden="true">
+        <defs>
+          <marker id="arrowTeal" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#1e6b66"></path>
+          </marker>
+        </defs>
+        <path class="draw" pathLength="1" data-delay="0.48" data-dur="0.6" d="M 128 46 H 437" marker-end="url(#arrowTeal)"></path>
+        <path class="draw" pathLength="1" data-delay="0.9" data-dur="0.45" d="M 576 78 V 115"></path>
+        <path class="draw bus" pathLength="1" data-delay="1.05" data-dur="0.7" d="M 104 122 H 1032"></path>
+        <path class="draw" pathLength="1" data-delay="1.5" data-dur="0.22" d="M 104 122 V 142" marker-end="url(#arrowTeal)"></path>
+        <path class="draw" pathLength="1" data-delay="1.58" data-dur="0.22" d="M 336 122 V 142" marker-end="url(#arrowTeal)"></path>
+        <path class="draw" pathLength="1" data-delay="1.66" data-dur="0.22" d="M 568 122 V 142" marker-end="url(#arrowTeal)"></path>
+        <path class="draw" pathLength="1" data-delay="1.74" data-dur="0.22" d="M 800 122 V 142" marker-end="url(#arrowTeal)"></path>
+        <path class="draw" pathLength="1" data-delay="1.82" data-dur="0.22" d="M 1032 122 V 142" marker-end="url(#arrowTeal)"></path>
+      </svg>
+
+      <div class="node client" data-in="left" data-delay="0.38" data-dur="0.5">
+        <div class="n-name">Client</div>
+        <div class="n-sub">browser &middot; k6</div>
+      </div>
+      <div class="node gateway" data-in data-delay="0.46" data-dur="0.5">
+        <div class="n-name">NGINX gateway</div>
+        <div class="n-sub">routes /api/* &middot; forwards JWT</div>
+      </div>
+
+      <div class="svc" style="left:0" data-in data-delay="0.78" data-dur="0.5">
+        <div class="svc-name">User</div><div class="svc-meta">user-service &middot; :8001</div>
+        <div class="db"><i></i>PostgreSQL 16</div>
+      </div>
+      <div class="svc" style="left:232px" data-in data-delay="0.86" data-dur="0.5">
+        <div class="svc-name">Product</div><div class="svc-meta">product-service &middot; :8002</div>
+        <div class="db mongo"><i></i>MongoDB 7</div>
+      </div>
+      <div class="svc order" style="left:464px" data-in data-delay="0.94" data-dur="0.5">
+        <div class="svc-name">Order</div><div class="svc-meta">order-service &middot; :8003</div>
+        <div class="db"><i></i>PostgreSQL 16</div>
+      </div>
+      <div class="svc" style="left:696px" data-in data-delay="1.02" data-dur="0.5">
+        <div class="svc-name">Payment</div><div class="svc-meta">payment-service &middot; :8004</div>
+        <div class="db"><i></i>PostgreSQL 16</div>
+      </div>
+      <div class="svc" style="left:928px" data-in data-delay="1.1" data-dur="0.5">
+        <div class="svc-name">Notification</div><div class="svc-meta">notification-service &middot; :8005</div>
+        <div class="db"><i></i>PostgreSQL 16</div>
+      </div>
+
+      <div class="panel sync" data-in data-delay="1.85" data-dur="0.6">
+        <div class="p-label"><i></i>Checkout path &middot; synchronous</div>
+        <div class="p-flow">
+          <span class="fchip">Order</span><span class="fa">&rarr;</span><span class="fchip">Product</span><span class="p-note">validate cart &middot; current price and stock</span>
+        </div>
+        <div class="p-flow">
+          <span class="fchip">Order</span><span class="fa">&rarr;</span><span class="fchip">Payment</span><span class="p-note">charge with an idempotency key</span>
+        </div>
+        <div class="p-foot">1.5 s timeout &middot; bounded retries &middot; circuit breaker opens after 3 failures, 15 s recovery</div>
+      </div>
+      <div class="panel async" data-in data-delay="2.05" data-dur="0.6">
+        <div class="p-label"><i></i>Events path &middot; asynchronous</div>
+        <div class="p-flow">
+          <span class="fchip">Order outbox</span><span class="fa">&rarr;</span><span class="fchip">RabbitMQ</span><span class="fa">&rarr;</span><span class="fchip">Notification</span><span class="fa">&rarr;</span><span class="fchip">Mailpit</span>
+        </div>
+        <div class="p-foot"><code>order.paid</code> / <code>order.payment_failed</code> on <code>karvan.events</code> &middot; dedupe on event ID<br>committed with the order &middot; retries, then dead-letter queue</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= scene 3 : checkout ================= -->
+  <section class="scene s3" data-tag="Checkout">
+    <div class="sh">
+      <div class="eyebrow" data-in data-delay="0.05">Checkout</div>
+      <h2 class="title" data-in data-delay="0.16">One order, even when a call times out.</h2>
+      <p class="lede" data-in data-delay="0.3">Idempotency on both requests turns a timeout into a retry, not a duplicate.</p>
+    </div>
+    <div class="body">
+      <div class="pipe">
+        <div class="step" data-in data-delay="0.32" data-dur="0.5">
+          <div class="step-top"><span class="stepnum">01</span><span class="steptag">EDGE</span></div>
+          <h3>POST /api/orders</h3>
+          <p>A client-supplied Idempotency-Key identifies this attempt.</p>
+          <div class="step-foot">gateway &rarr; order</div>
+        </div>
+        <div class="chev" data-in data-delay="0.44" data-dur="0.4">&rarr;</div>
+        <div class="step" data-in data-delay="0.5" data-dur="0.5">
+          <div class="step-top"><span class="stepnum">02</span><span class="steptag">SYNC</span></div>
+          <h3>Validate the cart</h3>
+          <p>Product Service checks current price and stock.</p>
+          <div class="step-foot">2 attempts &middot; 1.5 s timeout</div>
+        </div>
+        <div class="chev" data-in data-delay="0.62" data-dur="0.4">&rarr;</div>
+        <div class="step" data-in data-delay="0.68" data-dur="0.5">
+          <div class="step-top"><span class="stepnum">03</span><span class="steptag">ORDER DB</span></div>
+          <h3>Insert pending</h3>
+          <p>Order and line items are written in one transaction.</p>
+          <div class="step-foot">status = PENDING</div>
+        </div>
+        <div class="chev" data-in data-delay="0.8" data-dur="0.4">&rarr;</div>
+        <div class="step" data-in data-delay="0.86" data-dur="0.5">
+          <div class="step-top"><span class="stepnum">04</span><span class="steptag">SYNC</span></div>
+          <h3>Charge the order</h3>
+          <p>Payment key is the order ID; a retry replays the stored result.</p>
+          <div class="step-foot">3 attempts &middot; tok_timeout</div>
+        </div>
+        <div class="chev" data-in data-delay="0.98" data-dur="0.4">&rarr;</div>
+        <div class="step" data-in data-delay="1.04" data-dur="0.5">
+          <div class="step-top"><span class="stepnum">05</span><span class="steptag">COMMIT</span></div>
+          <h3>Finalise + outbox</h3>
+          <p>PAID status and the event row commit together.</p>
+          <div class="step-foot">then 201 Created</div>
+        </div>
+      </div>
+
+      <div class="lower">
+        <div class="term" data-in data-delay="1.35" data-dur="0.55">
+          <div class="term-bar"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="term-title">Smoke test &middot; timeout retry</span></div>
+          <div class="term-body"><span class="prompt">$</span> python scripts/smoke_test.py
+<span class="ok">ok</span>  place an order whose first payment response times out
+<span class="ok">ok</span>  order succeeds after the client retries the same key
+<span class="ok">ok</span>  retried payment succeeded
+<span class="ok">ok</span>  the timeout retry created only one payment
+<span class="ok">ok</span>  the order points at the single stored payment</div>
+        </div>
+        <div class="retry-card" data-in data-delay="1.55" data-dur="0.55">
+          <div class="r-kicker">What happens on tok_timeout</div>
+          <div class="r-title">A timeout, not a lost payment.</div>
+          <div class="r-steps">
+            <div class="r-step"><b>1</b><span>Payment commits, then waits 4 s before replying.</span></div>
+            <div class="r-step"><b>2</b><span>Order&rsquo;s 1.5 s call times out; the client retries the same key.</span></div>
+            <div class="r-step"><b>3</b><span>Payment replays the stored result &mdash; exactly one payment exists.</span></div>
+          </div>
+          <div class="r-foot"><span class="r-pill">1 order</span><span class="r-pill arrow">&middot;</span><span class="r-pill">1 payment</span><span class="r-pill arrow">&middot;</span><span class="r-pill">1 email</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= scene 4 : verification ================= -->
+  <section class="scene s4" data-tag="Verification">
+    <div class="sh">
+      <div class="eyebrow" data-in data-delay="0.05">Verification</div>
+      <h2 class="title" data-in data-delay="0.16">Tested at three levels.</h2>
+      <p class="lede" data-in data-delay="0.3">Unit tests need no containers; integration tests use the real services, databases and broker.</p>
+    </div>
+    <div class="body">
+      <div class="stats">
+        <div class="stat-card" data-in data-delay="0.3" data-dur="0.5">
+          <div class="stat-head"><span class="stat-num"><span data-count="310" data-cdelay="0.65" data-cdur="1.1">310</span></span><span class="stat-label">unit<br>tests</span></div>
+          <div class="stat-sub">10.69 s &middot; no containers</div>
+          <div class="stat-break">Product 122 &middot; Notification 83 &middot; Payment 59 &middot; Order 24 &middot; User 10 &middot; shared 12</div>
+        </div>
+        <div class="stat-card" data-in data-delay="0.42" data-dur="0.5">
+          <div class="stat-head"><span class="stat-num"><span data-count="8" data-cdelay="0.85" data-cdur="1.0">8</span></span><span class="stat-label">integration<br>Compose</span></div>
+          <div class="stat-sub">21.64 s &middot; real services</div>
+          <div class="stat-break">checkout flow, declines, timeout retry, auth boundaries</div>
+        </div>
+        <div class="stat-card" data-in data-delay="0.54" data-dur="0.5">
+          <div class="stat-head"><span class="stat-num"><span data-count="8" data-cdelay="1.05" data-cdur="1.0">8</span></span><span class="stat-label">integration<br>Kubernetes</span></div>
+          <div class="stat-sub">25.76 s &middot; through the ingress</div>
+          <div class="stat-break">same suite; breaker opens, fast-fails and recovers</div>
+        </div>
+        <div class="stat-card" data-in data-delay="0.66" data-dur="0.5">
+          <div class="stat-head"><span class="stat-num pass">PASS</span><span class="stat-label">smoke test<br>both runtimes</span></div>
+          <div class="stat-sub">gateway &amp; ingress</div>
+          <div class="stat-break">auth, catalog CRUD, orders, payments, notifications, tracking</div>
+        </div>
+      </div>
+
+      <div class="term wide" data-in data-delay="1.3" data-dur="0.55">
+        <div class="term-bar"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="term-title">Final runs &middot; 26 December 2026</span></div>
+        <div class="term-cols">
+          <div class="term-body"><span class="prompt">$</span> python -m pytest -m "not integration"
+<span class="ok">310 passed, 8 deselected in 10.69s</span>
+
+<span class="prompt">$</span> python -m pytest tests/integration -m integration
+........                                       [100%]
+<span class="ok">8 passed in 21.64s</span></div>
+          <div class="term-body"><span class="prompt">$</span> python -m pytest tests/integration -m integration  <span class="dim"># Kubernetes</span>
+........                                       [100%]
+<span class="ok">8 passed in 25.76s</span>
+
+<span class="prompt">$</span> python scripts/smoke_test.py
+<span class="ok">Smoke test passed:</span> auth, catalog CRUD/search, orders, payments,
+retry idempotency, notifications and order tracking.</div>
+        </div>
+      </div>
+      <div class="fineprint" data-in data-delay="1.85" data-dur="0.5">The circuit-breaker test opens the payment breaker, confirms fast failure, then waits for recovery. All test outputs are preserved in the repository.</div>
+    </div>
+  </section>
+
+  <!-- ================= scene 5 : load ================= -->
+  <section class="scene s5" data-tag="Load test">
+    <div class="sh">
+      <div class="eyebrow" data-in data-delay="0.05">Load test</div>
+      <h2 class="title" data-in data-delay="0.16">Under load, the shape holds.</h2>
+      <p class="lede" data-in data-delay="0.3">k6 on Kubernetes: 30 virtual users, 20 s ramp-up, 90 s hold, 15 s ramp-down.</p>
+    </div>
+    <div class="body load-grid">
+      <div class="chart-card" data-in data-delay="0.35" data-dur="0.55">
+        <img src="../screenshots/load-test.png" alt="k6 load test: throughput and latency over time">
+      </div>
+      <div class="load-kpis">
+        <div class="load-kpi" data-in data-delay="0.5" data-dur="0.5">
+          <div class="kpi-num"><span data-count="5767" data-cdelay="0.65" data-cdur="1.2">5,767</span></div>
+          <div class="kpi-line"><span class="kpi-label">Iterations</span><span class="kpi-detail">46.0 per second</span></div>
+        </div>
+        <div class="load-kpi" data-in data-delay="0.62" data-dur="0.5">
+          <div class="kpi-num"><span data-count="5799" data-cdelay="0.85" data-cdur="1.2">5,799</span></div>
+          <div class="kpi-line"><span class="kpi-label">HTTP requests</span><span class="kpi-detail">46.3 req/s client side</span></div>
+        </div>
+        <div class="load-kpi" data-in data-delay="0.74" data-dur="0.5">
+          <div class="kpi-num"><span data-count="712" data-cdelay="1.05" data-cdur="1.2" data-suffix=" ms">712 ms</span></div>
+          <div class="kpi-line"><span class="kpi-label">Overall p95</span><span class="kpi-detail">budget 800 ms &middot; p99 1.0 s</span></div>
+        </div>
+        <div class="load-kpi" data-in data-delay="0.86" data-dur="0.5">
+          <div class="kpi-num"><span data-count="99.93" data-decimals="2" data-cdelay="1.25" data-cdur="1.3" data-suffix="%">99.93%</span></div>
+          <div class="kpi-line"><span class="kpi-label">Checkouts paid</span><span class="kpi-detail">1,626 of 1,627</span></div>
+        </div>
+        <div class="load-note" data-in data-delay="1.35" data-dur="0.5">
+          <div class="ln-title">One failed request. No 5xx.</div>
+          <div class="ln-text">A transport-level loss between k6 and the stack: it never reached Order Service, and Prometheus recorded no server error.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= scene 6 : observability ================= -->
+  <section class="scene s6" data-tag="Observability">
+    <div class="sh">
+      <div class="eyebrow" data-in data-delay="0.05">Observability</div>
+      <h2 class="title" data-in data-delay="0.16">The dashboard tells the same story.</h2>
+      <p class="lede" data-in data-delay="0.3">Prometheus pulls /metrics every 5 s; Grafana reads it; Alertmanager mails through Mailpit.</p>
+    </div>
+    <div class="body obs-grid">
+      <div class="shot-wrap">
+        <div class="shot" data-in data-delay="0.32" data-dur="0.55">
+          <img src="../screenshots/grafana-overview.png" alt="Karvan Grafana overview dashboard during the final load run">
+        </div>
+        <div class="shot-cap" data-in data-delay="0.6" data-dur="0.45">Grafana window 06:42:00&ndash;06:43:15 UTC &middot; the 712 ms p95 on the previous slide is the full k6 run.</div>
+      </div>
+      <div class="obs-side">
+        <div class="obs-stats">
+          <div class="obs-stat" data-in data-delay="0.55" data-dur="0.45"><span class="obs-n">5<small> / 5</small></span><span class="obs-d">services up</span></div>
+          <div class="obs-stat" data-in data-delay="0.67" data-dur="0.45"><span class="obs-n">8<small> / 8</small></span><span class="obs-d">scrape targets &middot; one per pod</span></div>
+          <div class="obs-stat" data-in data-delay="0.79" data-dur="0.45"><span class="obs-n">10</span><span class="obs-d">alert rules &middot; availability to runtime</span></div>
+        </div>
+        <div class="alert-card" data-in data-delay="1.05" data-dur="0.55">
+          <div class="alert-kicker"><span class="dot blink"></span>Alert lifecycle</div>
+          <div class="alert-title">A real limit, made visible.</div>
+          <p>Outbox backlog peaked at <b>208</b>. <code>KarvanOutboxBacklog</code> fired, then resolved as the queue drained.</p>
+          <div class="mail-subject">[Karvan][RESOLVED] KarvanOutboxBacklog - order-service</div>
+          <div class="mail-meta">Captured in Mailpit &middot; resolved 06:43:36 UTC</div>
+        </div>
+        <div class="obs-foot" data-in data-delay="1.45" data-dur="0.5">No NetworkPolicy blocks the scrape; the gateway exposes no /metrics and is not a target.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= scene 7 : runtimes ================= -->
+  <section class="scene s7" data-tag="Runtimes">
+    <div class="sh">
+      <div class="eyebrow" data-in data-delay="0.05">Running it</div>
+      <h2 class="title" data-in data-delay="0.16">Same contract, two runtimes.</h2>
+      <p class="lede" data-in data-delay="0.3">Compose for a fast local stack; Kubernetes adds probes, rolling updates and replicas.</p>
+    </div>
+    <div class="body">
+      <div class="run-grid">
+        <div class="run-card compose" data-in data-delay="0.32" data-dur="0.55">
+          <div class="run-top"><div class="run-name">Docker Compose</div><span class="run-chip">Local stack</span></div>
+          <div class="run-cmd"><span class="dollar">$</span>docker compose up -d --build --wait</div>
+          <div class="run-stat"><span class="run-num"><span data-count="16" data-cdelay="0.7" data-cdur="0.9">16</span></span><span class="run-unit">containers, one command</span></div>
+          <div class="run-desc">Four PostgreSQL databases, MongoDB, RabbitMQ, Mailpit, five services, the gateway and the monitoring trio.</div>
+          <ul class="run-checks">
+            <li><span class="tick">&#10003;</span>8 integration tests passed in 21.64 s</li>
+            <li><span class="tick">&#10003;</span>Smoke test passed through the gateway on :8080</li>
+            <li><span class="tick">&#10003;</span>Static Prometheus targets for the five services</li>
+          </ul>
+        </div>
+        <div class="run-card kube" data-in data-delay="0.48" data-dur="0.55">
+          <div class="run-top"><div class="run-name">Kubernetes</div><span class="run-chip">Kustomize</span></div>
+          <div class="run-cmd"><span class="dollar">$</span>kubectl apply -k infra/k8s</div>
+          <div class="run-stat"><span class="run-num"><span data-count="47" data-cdelay="0.9" data-cdur="1.0">47</span></span><span class="run-unit">objects in namespace karvan</span></div>
+          <div class="run-desc">6 StatefulSets, 10 Deployments, 21 Services. Readiness and liveness probes, rolling updates, non-root application pods.</div>
+          <ul class="run-checks">
+            <li><span class="tick">&#10003;</span>8 integration tests passed in 25.76 s through the ingress</li>
+            <li><span class="tick">&#10003;</span>Smoke test passed through Host: karvan.local</li>
+            <li><span class="tick">&#10003;</span>8 Prometheus scrape targets up, one per pod</li>
+          </ul>
+        </div>
+      </div>
+      <div class="live-strip" data-in data-delay="1.4" data-dur="0.5">
+        <span class="live-dot blink"></span><span class="live-label">Re-checked live</span>
+        <span class="live-text">Docker Desktop Kubernetes<span>&middot;</span>19 Karvan pods + ingress-nginx Running<span>&middot;</span>8 / 8 scrape targets up</span>
+      </div>
+      <div class="ci-strip" data-in data-delay="1.68" data-dur="0.5">
+        <div class="ci-label">CI / CD</div>
+        <div>
+          <div class="ci-main">GitHub Actions: unit &rarr; Compose integration + smoke &rarr; six images &rarr; kind smoke &rarr; optional deploy</div>
+          <div class="ci-sub">Workflow is actionlint-clean. <span class="warn">This copy has not run it on GitHub-hosted runners.</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= scene 8 : closing ================= -->
+  <section class="scene s8" data-tag="Deliverables">
+    <div class="eyebrow" data-in data-delay="0.08">Deliverables</div>
+    <h2 class="s8-title" data-in data-delay="0.2" data-dur="0.7">Five services. One checkout.<br><span>Tested end to end.</span></h2>
+    <div class="s8-rule" data-in="left" data-delay="0.72" data-dur="0.55"></div>
+    <div class="s8-cards">
+      <div class="deliverable" data-in data-delay="0.86" data-dur="0.5">
+        <div class="d-kicker">01 &middot; Report</div>
+        <div class="d-name">Final Report</div>
+        <div class="d-meta">8 pages &middot; 1,802 words</div>
+        <div class="d-note">What was built, what was measured, and what still limits it.</div>
+      </div>
+      <div class="deliverable" data-in data-delay="0.98" data-dur="0.5">
+        <div class="d-kicker">02 &middot; Design</div>
+        <div class="d-name">System Design</div>
+        <div class="d-meta">19 pages &middot; 4 diagrams</div>
+        <div class="d-note">Boundaries, data model, checkout flow, security and deployment.</div>
+      </div>
+      <div class="deliverable" data-in data-delay="1.1" data-dur="0.5">
+        <div class="d-kicker">03 &middot; API</div>
+        <div class="d-name">API Reference</div>
+        <div class="d-meta">31 pages &middot; 22 endpoints</div>
+        <div class="d-note">Generated from the services&rsquo; OpenAPI 3.1 documents.</div>
+      </div>
+      <div class="deliverable" data-in data-delay="1.22" data-dur="0.5">
+        <div class="d-kicker">04 &middot; Evidence</div>
+        <div class="d-name">Captured runs</div>
+        <div class="d-meta">Tests &middot; load &middot; dashboard</div>
+        <div class="d-note">Unit and integration output, k6 results, Grafana and alert email.</div>
+      </div>
+    </div>
+    <div class="s8-author" data-in data-delay="1.65" data-dur="0.55">
+      <div>
+        <div class="s8-name">Amir Mohammad Fayyaz</div>
+        <div class="s8-meta">Practical Assignment &middot; Microservice Architecture &middot; December 2026</div>
+      </div>
+      <div class="s8-prepared">Prepared for<span>Dr. Taghinezhad</span></div>
+    </div>
+    <div class="s8-fin" data-in data-delay="1.95" data-dur="0.55">
+      <span><b>Karvan 1.0.0</b> &middot; source, evidence and reproducible commands included</span>
+      <span>Five services &middot; one checkout &middot; tested end to end</span>
+    </div>
+  </section>
+
+  <div id="footer">
+    <span><b>Karvan</b> &nbsp;&middot;&nbsp; five-service e-commerce platform</span>
+    <span>Captured from the local test runs &middot; December 2026</span>
+  </div>
+  <div id="progress"><div id="progressFill"></div></div>
+</div>
+
+<script>
+  const scenes = Array.from(document.querySelectorAll(".scene"));
+  let durations = [11.0, 16.5, 19.0, 16.0, 25.5, 15.5, 19.0, 10.5];
+  let total = 0;
+  const chapter = document.getElementById("chapter");
+  const progressFill = document.getElementById("progressFill");
+  const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+  const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+
+  function fmt(value, decimals) {
+    if (decimals > 0) return value.toFixed(decimals);
+    return Math.round(value).toLocaleString("en-US");
+  }
+
+  function configure(durs) {
+    durations = durs.slice();
+    let acc = 0;
+    scenes.forEach((el, i) => {
+      el._start = acc;
+      el._end = acc + durs[i];
+      acc += durs[i];
+    });
+    total = acc;
+  }
+
+  function seek(t) {
+    t = Math.max(0, Math.min(total - 0.001, t));
+    let current = 0;
+
+    scenes.forEach((el, i) => {
+      const start = el._start, end = el._end;
+      const fadeIn = clamp01((t - start) / 0.55);
+      const fadeOut = clamp01((end - t) / 0.55);
+      const opacity = Math.min(fadeIn, fadeOut);
+      el.style.opacity = opacity.toFixed(3);
+      el.style.visibility = opacity > 0.002 ? "visible" : "hidden";
+      el.style.transform = "translateY(" + ((1 - fadeIn) * 12 - (1 - fadeOut) * 8).toFixed(2) + "px)";
+      if (opacity <= 0.002) return;
+      current = Math.max(current, i);
+      const local = t - start;
+
+      el.querySelectorAll("[data-in]").forEach((child) => {
+        const delay = parseFloat(child.dataset.delay || "0");
+        const dur = parseFloat(child.dataset.dur || "0.55");
+        const p = easeOut(clamp01((local - delay) / dur));
+        child.style.opacity = p.toFixed(3);
+        const mode = child.dataset.in || "up";
+        if (mode === "left") child.style.transform = "translateX(" + ((1 - p) * 26).toFixed(2) + "px)";
+        else if (mode === "right") child.style.transform = "translateX(" + (-(1 - p) * 26).toFixed(2) + "px)";
+        else if (mode === "scale") child.style.transform = "scale(" + (0.965 + 0.035 * p).toFixed(4) + ")";
+        else child.style.transform = "translateY(" + ((1 - p) * 18).toFixed(2) + "px)";
+      });
+
+      el.querySelectorAll("[data-count]").forEach((child) => {
+        const target = parseFloat(child.dataset.count);
+        const decimals = parseInt(child.dataset.decimals || "0", 10);
+        const delay = parseFloat(child.dataset.cdelay || "0.6");
+        const dur = parseFloat(child.dataset.cdur || "1.2");
+        const p = easeOut(clamp01((local - delay) / dur));
+        child.textContent = fmt(target * p, decimals) + (child.dataset.suffix || "");
+      });
+
+      el.querySelectorAll(".draw").forEach((path) => {
+        const delay = parseFloat(path.dataset.delay || "0");
+        const dur = parseFloat(path.dataset.dur || "0.6");
+        const p = easeOut(clamp01((local - delay) / dur));
+        path.style.strokeDasharray = "1";
+        path.style.strokeDashoffset = String(1 - p);
+        path.style.opacity = p > 0.001 ? "1" : "0";
+      });
+
+      el.querySelectorAll(".blink").forEach((dot) => {
+        dot.style.opacity = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(local * 3.8))).toFixed(3);
+      });
+    });
+
+    const checkout = scenes[2];
+    if (t >= checkout._start && t < checkout._end) {
+      const local = t - checkout._start;
+      let index = -1;
+      if (local > 2.6) index = Math.floor((local - 2.6) / 1.9) % 5;
+      checkout.querySelectorAll(".step").forEach((el, i) => el.classList.toggle("spot", i === index));
+    } else {
+      checkout.querySelectorAll(".step").forEach((el) => el.classList.remove("spot"));
+    }
+
+    chapter.textContent =
+      String(current + 1).padStart(2, "0") + " / " + String(scenes.length).padStart(2, "0") +
+      "  \u2014  " + (scenes[current].dataset.tag || "");
+    progressFill.style.width = (Math.max(0, Math.min(1, t / total)) * 100).toFixed(2) + "%";
+  }
+
+  window.__configure = configure;
+  window.__seek = seek;
+  window.__total = () => total;
+  configure(durations);
+  seek(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 960" width="1600" height="960" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">Karvan platform architecture</title>
+  <desc id="diagram-desc">Architecture of Karvan: shoppers and admin clients reach the NGINX API gateway through a Kubernetes ingress or directly in Compose; the gateway routes to five FastAPI services, each with a private database. Order Service calls Product and Payment synchronously and publishes order events through its outbox to RabbitMQ for Notification Service, which sends email to Mailpit. JWTs are verified locally by every service.</desc>
+  <defs>
+    <style>
+    .s { font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; }
+    .f { font-family: Georgia, 'Times New Roman', serif; }
+    .m { font-family: Consolas, 'Cascadia Mono', 'Courier New', monospace; }
+    
+    </style>
+
+    <filter id="shadow-sm" x="-40%" y="-40%" width="180%" height="200%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <filter id="shadow-md" x="-25%" y="-25%" width="150%" height="160%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+    <pattern id="dotgrid" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="1.25" cy="1.25" r="1" fill="#1F2A30"/>
+    </pattern>
+  </defs>
+  <rect width="1600" height="960" fill="#F8F5EF"/>
+  <rect width="1600" height="960" fill="url(#dotgrid)" opacity="0.05"/>
+<rect x="48" y="35" width="36" height="36" rx="10" fill="#1F2A30" opacity="0.12" filter="url(#shadow-sm)"/><rect x="48" y="32" width="36" height="36" rx="10" fill="#1E6B66"/><rect x="57.2" y="40.6" width="3.5" height="18.8" rx="1.5" fill="#F8F5EF"/><path d="M 62.3 50 L 73.1 40.9 L 73.1 45.5 L 66.7 50 L 73.1 54.5 L 73.1 59.1 Z" fill="#D89A3E"/><text x="96" y="46" class="s" font-size="17.5" font-weight="600" fill="#1E6B66" letter-spacing="2.2" xml:space="preserve">KARVAN  ·  SYSTEM ARCHITECTURE</text><text x="48" y="114.8" class="f" font-size="40" fill="#1F2A30" xml:space="preserve">Karvan platform </text><text x="350.25" y="114.8" class="f" font-size="40" font-style="italic" fill="#1E6B66" xml:space="preserve">architecture</text><text x="48" y="148.8" class="s" font-size="20" fill="#3C4A51" xml:space="preserve">Five FastAPI services, each with its own store, behind one API gateway.</text>
+<rect x="1020" y="37" width="532" height="108" rx="12" fill="#1F2A30" opacity="0.07" filter="url(#shadow-md)"/>
+<rect x="1020" y="32" width="532" height="108" rx="12" fill="#E7F1EE" stroke="#B9D6D0" stroke-width="1.4"/>
+<line x1="1031" y1="52" x2="1031" y2="120" stroke="#1E6B66" stroke-width="3" stroke-linecap="round"/>
+<text x="1046" y="60" class="s" font-size="19" font-weight="600" fill="#1E6B66" xml:space="preserve">JWT, verified locally</text>
+<rect x="1226" y="46" width="56.5" height="24" rx="6" fill="#FDFBF6" stroke="#B9D6D0" stroke-width="1.3"/><text x="1254.25" y="63.27" class="m" font-size="15.5" font-weight="700" fill="#164F4B" text-anchor="middle" xml:space="preserve">HS256</text>
+<text x="1046" y="88" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">User Service signs HS256 access &amp; refresh tokens.</text><text x="1046" y="110" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">Every service verifies them locally with the shared</text><text x="1046" y="132" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">secret — no login call per request.</text>
+<rect x="48" y="173" width="230" height="104" rx="12" fill="#1F2A30" opacity="0.07" filter="url(#shadow-md)"/><rect x="48" y="168" width="230" height="104" rx="12" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/>
+<text x="64" y="200" class="s" font-size="23" font-weight="600" fill="#1F2A30" xml:space="preserve">Clients</text>
+<text x="64" y="228" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">Shoppers &amp; admin</text>
+<text x="64" y="253" class="m" font-size="17.5" fill="#5F6C72" xml:space="preserve">curl · Swagger · k6</text>
+<rect x="340" y="173" width="272" height="104" rx="12" fill="#1F2A30" opacity="0.07" filter="url(#shadow-md)"/><rect x="340" y="168" width="272" height="104" rx="12" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/>
+<text x="356" y="200" class="s" font-size="21.5" font-weight="600" fill="#1F2A30" xml:space="preserve">Kubernetes Ingress</text>
+<text x="356" y="228" class="s" font-size="18.5" fill="#3C4A51" xml:space="preserve">NGINX · host karvan.local</text>
+<text x="356" y="253" class="m" font-size="17.5" fill="#5F6C72" xml:space="preserve">/ → gateway:80</text>
+<rect x="676" y="173" width="328" height="104" rx="12" fill="#1F2A30" opacity="0.07" filter="url(#shadow-md)"/><rect x="676" y="168" width="328" height="104" rx="12" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/>
+<text x="692" y="200" class="s" font-size="23" font-weight="600" fill="#1F2A30" xml:space="preserve">API Gateway</text>
+<text x="692" y="228" class="s" font-size="19" fill="#3C4A51" xml:space="preserve">NGINX · routes /api/*</text>
+<rect x="934.4" y="206" width="52" height="26" rx="7" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.3"/><text x="960.4" y="224.61" class="m" font-size="16.5" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">8080</text>
+<text x="692" y="253" class="s" font-size="18.5" fill="#5F6C72" xml:space="preserve">gateway for Compose + Kubernetes</text>
+<path d="M 278 220 L 332.2 220" fill="none" stroke="#1E6B66" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="340,220 330,225 330,215" fill="#1E6B66" stroke="#1E6B66" stroke-width="1" stroke-linejoin="round"/>
+<text x="309" y="209" class="s" font-size="16.5" font-weight="600" fill="#5F6C72" text-anchor="middle" letter-spacing="1.2" xml:space="preserve">HTTP</text>
+<path d="M 612 220 L 668.2 220" fill="none" stroke="#1E6B66" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="676,220 666,225 666,215" fill="#1E6B66" stroke="#1E6B66" stroke-width="1" stroke-linejoin="round"/>
+<text x="644" y="209" class="s" font-size="16.5" font-weight="600" fill="#5F6C72" text-anchor="middle" letter-spacing="1.2" xml:space="preserve">HTTP</text>
+<line x1="840" y1="272" x2="840" y2="300" stroke="#1E6B66" stroke-width="2" stroke-linecap="round"/>
+<line x1="178" y1="300" x2="1419" y2="300" stroke="#1E6B66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="840" cy="300" r="3.6" fill="#1E6B66"/>
+<path d="M 178 300 L 178 332.59" fill="none" stroke="#1E6B66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="178,340 173.4,330.5 182.6,330.5" fill="#1E6B66" stroke="#1E6B66" stroke-width="1" stroke-linejoin="round"/>
+<path d="M 478 300 L 478 332.59" fill="none" stroke="#1E6B66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="478,340 473.4,330.5 482.6,330.5" fill="#1E6B66" stroke="#1E6B66" stroke-width="1" stroke-linejoin="round"/>
+<path d="M 799 300 L 799 332.59" fill="none" stroke="#1E6B66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="799,340 794.4,330.5 803.6,330.5" fill="#1E6B66" stroke="#1E6B66" stroke-width="1" stroke-linejoin="round"/>
+<path d="M 1118 300 L 1118 332.59" fill="none" stroke="#1E6B66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="1118,340 1113.4,330.5 1122.6,330.5" fill="#1E6B66" stroke="#1E6B66" stroke-width="1" stroke-linejoin="round"/>
+<path d="M 1419 300 L 1419 332.59" fill="none" stroke="#1E6B66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="1419,340 1414.4,330.5 1423.6,330.5" fill="#1E6B66" stroke="#1E6B66" stroke-width="1" stroke-linejoin="round"/>
+<text x="1552" y="289" class="s" font-size="18" fill="#5F6C72" text-anchor="end" xml:space="preserve">routes /api/* to five services</text>
+<rect x="48" y="349" width="260" height="196" rx="13" fill="#1F2A30" opacity="0.06" filter="url(#shadow-md)"/><rect x="48" y="344" width="260" height="196" rx="13" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/>
+<text x="64" y="377" class="s" font-size="22" font-weight="600" fill="#1F2A30" xml:space="preserve">User Service</text>
+<text x="64" y="406" class="s" font-size="19" font-weight="600" fill="#1E6B66" xml:space="preserve">Identity &amp; accounts</text>
+<rect x="239.6" y="392" width="52" height="26" rx="7" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.3"/><text x="265.6" y="410.61" class="m" font-size="16.5" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">8001</text>
+<text x="64" y="440" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">Accounts &amp; profiles</text>
+<text x="64" y="464.5" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">Argon2id password hashes</text>
+<text x="64" y="489" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">Signs HS256 JWT access &amp;</text>
+<text x="64" y="513.5" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">refresh tokens</text>
+<rect x="351" y="349" width="254" height="196" rx="13" fill="#1F2A30" opacity="0.06" filter="url(#shadow-md)"/><rect x="351" y="344" width="254" height="196" rx="13" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/>
+<text x="367" y="377" class="s" font-size="22" font-weight="600" fill="#1F2A30" xml:space="preserve">Product Service</text>
+<text x="367" y="406" class="s" font-size="19" font-weight="600" fill="#1E6B66" xml:space="preserve">Product catalog</text>
+<rect x="536.6" y="392" width="52" height="26" rx="7" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.3"/><text x="562.6" y="410.61" class="m" font-size="16.5" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">8002</text>
+<text x="367" y="440" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">Catalog CRUD, search &amp;</text>
+<text x="367" y="464.5" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">filter, pagination</text>
+<text x="367" y="489" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">MongoDB · products</text>
+<text x="367" y="514" class="m" font-size="18" fill="#5F6C72" xml:space="preserve">GET /products?q=…</text>
+<rect x="648" y="349" width="302" height="196" rx="13" fill="#1F2A30" opacity="0.06" filter="url(#shadow-md)"/><rect x="648" y="344" width="302" height="196" rx="13" fill="#F1F8F6" stroke="#A9C8C2" stroke-width="1.6"/>
+<text x="664" y="377" class="s" font-size="22" font-weight="600" fill="#1F2A30" xml:space="preserve">Order Service</text>
+<text x="664" y="406" class="s" font-size="19" font-weight="600" fill="#164F4B" xml:space="preserve">Checkout orchestration</text>
+<rect x="881.6" y="392" width="52" height="26" rx="7" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.3"/><text x="907.6" y="410.61" class="m" font-size="16.5" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">8003</text>
+<text x="664" y="440" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">Checkout, totals &amp; tracking</text>
+<text x="664" y="464.5" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">Calls Product and Payment</text>
+<text x="664" y="489" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">Outbox publisher · 1 s poll</text>
+<text x="664" y="514" class="m" font-size="18" fill="#5F6C72" xml:space="preserve">POST /orders · /orders/{id}</text>
+<rect x="993" y="349" width="250" height="196" rx="13" fill="#1F2A30" opacity="0.06" filter="url(#shadow-md)"/><rect x="993" y="344" width="250" height="196" rx="13" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/>
+<text x="1009" y="377" class="s" font-size="22" font-weight="600" fill="#1F2A30" xml:space="preserve">Payment Service</text>
+<text x="1009" y="406" class="s" font-size="19" font-weight="600" fill="#1E6B66" xml:space="preserve">Payment simulator</text>
+<rect x="1174.6" y="392" width="52" height="26" rx="7" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.3"/><text x="1200.6" y="410.61" class="m" font-size="16.5" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">8004</text>
+<text x="1009" y="440" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">Simulated processor</text>
+<text x="1009" y="464.5" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">Idempotent payment API</text>
+<text x="1009" y="489" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">Stores succeeded / failed</text>
+<text x="1009" y="514" class="m" font-size="18" fill="#5F6C72" xml:space="preserve">POST /payments</text>
+<rect x="1286" y="349" width="266" height="196" rx="13" fill="#1F2A30" opacity="0.06" filter="url(#shadow-md)"/><rect x="1286" y="344" width="266" height="196" rx="13" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/>
+<text x="1302" y="377" class="s" font-size="22" font-weight="600" fill="#1F2A30" xml:space="preserve">Notification Service</text>
+<text x="1302" y="406" class="s" font-size="19" font-weight="600" fill="#1E6B66" xml:space="preserve">Email composer</text>
+<rect x="1483.6" y="392" width="52" height="26" rx="7" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.3"/><text x="1509.6" y="410.61" class="m" font-size="16.5" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">8005</text>
+<text x="1302" y="440" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">RabbitMQ consumer</text>
+<text x="1302" y="464.5" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">Dedupes by event_id</text>
+<text x="1302" y="489" class="s" font-size="19.5" fill="#3C4A51" xml:space="preserve">Renders &amp; sends email</text>
+<text x="1302" y="514" class="m" font-size="18" fill="#5F6C72" xml:space="preserve">GET /notifications</text>
+<line x1="178" y1="540" x2="178" y2="646" stroke="#8F897B" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="178" cy="646" r="2.8" fill="#8F897B"/>
+<line x1="382" y1="540" x2="382" y2="646" stroke="#8F897B" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="382" cy="646" r="2.8" fill="#8F897B"/>
+<line x1="799" y1="540" x2="799" y2="646" stroke="#8F897B" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="799" cy="646" r="2.8" fill="#8F897B"/>
+<line x1="1085" y1="540" x2="1085" y2="646" stroke="#8F897B" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="1085" cy="646" r="2.8" fill="#8F897B"/>
+<line x1="1419" y1="540" x2="1419" y2="646" stroke="#8F897B" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="1419" cy="646" r="2.8" fill="#8F897B"/>
+<path d="M 76.0 660 L 76.0 764 A 102.0 14 0 0 0 280.0 764 L 280.0 660 Z" fill="#1F2A30" opacity="0.07" filter="url(#shadow-md)" transform="translate(0,6)"/><path d="M 76.0 660 L 76.0 764 A 102.0 14 0 0 0 280.0 764 L 280.0 660 Z" fill="#EEEAE1" stroke="#9A9485" stroke-width="1.6" stroke-linejoin="round"/><path d="M 76.0 660 A 102.0 14 0 0 1 280.0 660 A 102.0 14 0 0 1 76.0 660 Z" fill="#F6F2EA" stroke="#9A9485" stroke-width="1.6" stroke-linejoin="round"/><text x="178" y="695" class="m" font-size="20" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">karvan_users</text><text x="178" y="719" class="s" font-size="16.5" fill="#5F6C72" text-anchor="middle" xml:space="preserve">PostgreSQL 16</text><text x="178" y="746" class="m" font-size="18.5" fill="#3C4A51" text-anchor="middle" xml:space="preserve">users</text>
+<path d="M 362.0 660 L 362.0 764 A 116.0 14 0 0 0 594.0 764 L 594.0 660 Z" fill="#1F2A30" opacity="0.07" filter="url(#shadow-md)" transform="translate(0,6)"/><path d="M 362.0 660 L 362.0 764 A 116.0 14 0 0 0 594.0 764 L 594.0 660 Z" fill="#EEEAE1" stroke="#9A9485" stroke-width="1.6" stroke-linejoin="round"/><path d="M 362.0 660 A 116.0 14 0 0 1 594.0 660 A 116.0 14 0 0 1 362.0 660 Z" fill="#F6F2EA" stroke="#9A9485" stroke-width="1.6" stroke-linejoin="round"/><text x="478" y="695" class="m" font-size="20" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">karvan_products</text><text x="478" y="719" class="s" font-size="16.5" fill="#5F6C72" text-anchor="middle" xml:space="preserve">MongoDB 7</text><text x="478" y="746" class="m" font-size="18.5" fill="#3C4A51" text-anchor="middle" xml:space="preserve">products · collection</text>
+<path d="M 643.0 660 L 643.0 764 A 156.0 14 0 0 0 955.0 764 L 955.0 660 Z" fill="#1F2A30" opacity="0.07" filter="url(#shadow-md)" transform="translate(0,6)"/><path d="M 643.0 660 L 643.0 764 A 156.0 14 0 0 0 955.0 764 L 955.0 660 Z" fill="#EEEAE1" stroke="#9A9485" stroke-width="1.6" stroke-linejoin="round"/><path d="M 643.0 660 A 156.0 14 0 0 1 955.0 660 A 156.0 14 0 0 1 643.0 660 Z" fill="#F6F2EA" stroke="#9A9485" stroke-width="1.6" stroke-linejoin="round"/><text x="799" y="695" class="m" font-size="20" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">karvan_orders</text><text x="799" y="719" class="s" font-size="16.5" fill="#5F6C72" text-anchor="middle" xml:space="preserve">PostgreSQL 16</text><text x="799" y="746" class="m" font-size="18.5" fill="#3C4A51" text-anchor="middle" xml:space="preserve">orders, order_items</text><text x="799" y="767" class="m" font-size="18.5" fill="#3C4A51" text-anchor="middle" xml:space="preserve">order_events, outbox_events</text>
+<path d="M 1012.0 660 L 1012.0 764 A 106.0 14 0 0 0 1224.0 764 L 1224.0 660 Z" fill="#1F2A30" opacity="0.07" filter="url(#shadow-md)" transform="translate(0,6)"/><path d="M 1012.0 660 L 1012.0 764 A 106.0 14 0 0 0 1224.0 764 L 1224.0 660 Z" fill="#EEEAE1" stroke="#9A9485" stroke-width="1.6" stroke-linejoin="round"/><path d="M 1012.0 660 A 106.0 14 0 0 1 1224.0 660 A 106.0 14 0 0 1 1012.0 660 Z" fill="#F6F2EA" stroke="#9A9485" stroke-width="1.6" stroke-linejoin="round"/><text x="1118" y="695" class="m" font-size="20" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">karvan_payments</text><text x="1118" y="719" class="s" font-size="16.5" fill="#5F6C72" text-anchor="middle" xml:space="preserve">PostgreSQL 16</text><text x="1118" y="746" class="m" font-size="18.5" fill="#3C4A51" text-anchor="middle" xml:space="preserve">payments</text>
+<path d="M 1296.0 660 L 1296.0 764 A 123.0 14 0 0 0 1542.0 764 L 1542.0 660 Z" fill="#1F2A30" opacity="0.07" filter="url(#shadow-md)" transform="translate(0,6)"/><path d="M 1296.0 660 L 1296.0 764 A 123.0 14 0 0 0 1542.0 764 L 1542.0 660 Z" fill="#EEEAE1" stroke="#9A9485" stroke-width="1.6" stroke-linejoin="round"/><path d="M 1296.0 660 A 123.0 14 0 0 1 1542.0 660 A 123.0 14 0 0 1 1296.0 660 Z" fill="#F6F2EA" stroke="#9A9485" stroke-width="1.6" stroke-linejoin="round"/><text x="1419" y="695" class="m" font-size="20" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">karvan_notifications</text><text x="1419" y="719" class="s" font-size="16.5" fill="#5F6C72" text-anchor="middle" xml:space="preserve">PostgreSQL 16</text><text x="1419" y="746" class="m" font-size="18.5" fill="#3C4A51" text-anchor="middle" xml:space="preserve">notifications</text>
+<path d="M 700 540 L 700 551 Q 700 560 691 560 L 577.32 560 Q 572 560 572 554.68 L 572 549.36" fill="none" stroke="#1E6B66" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><polygon points="572,540 577.6,552 566.4,552" fill="#1E6B66" stroke="#1E6B66" stroke-width="1" stroke-linejoin="round"/>
+<text x="636" y="588" class="m" font-size="20" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">GET /products/{id}</text>
+<text x="636" y="610" class="s" font-size="18.5" fill="#3C4A51" text-anchor="middle" xml:space="preserve">REST · 1.5 s timeout</text>
+<text x="636" y="632" class="s" font-size="18.5" fill="#3C4A51" text-anchor="middle" xml:space="preserve">2 attempts on timeout / 502–504</text>
+<path d="M 860 540 L 860 551 Q 860 560 869 560 L 1010.68 560 Q 1016 560 1016 554.68 L 1016 549.36" fill="none" stroke="#1E6B66" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><polygon points="1016,540 1021.6,552 1010.4,552" fill="#1E6B66" stroke="#1E6B66" stroke-width="1" stroke-linejoin="round"/>
+<text x="940" y="588" class="m" font-size="20" font-weight="700" fill="#1F2A30" text-anchor="middle" xml:space="preserve">POST /payments</text>
+<text x="940" y="610" class="m" font-size="18.5" fill="#3C4A51" text-anchor="middle" xml:space="preserve">Idempotency-Key: order id</text>
+<text x="940" y="632" class="s" font-size="18.5" fill="#3C4A51" text-anchor="middle" xml:space="preserve">3 attempts · circuit breaker</text>
+<path d="M 955 700 L 976 700 Q 986 700 986 710 L 986 828.64" fill="none" stroke="#A86F22" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6"/><polygon points="986,838 980.2,826 991.8,826" fill="#A86F22" stroke="#A86F22" stroke-width="1" stroke-linejoin="round"/>
+<text x="962" y="802" class="s" font-size="18.5" font-weight="600" fill="#3C4A51" text-anchor="end" xml:space="preserve">outbox publisher</text>
+<text x="962" y="824" class="m" font-size="18" fill="#3C4A51" text-anchor="end" xml:space="preserve">order.paid · order.payment_failed</text>
+<rect x="704" y="843" width="330" height="92" rx="12" fill="#1F2A30" opacity="0.07" filter="url(#shadow-md)"/>
+<rect x="704" y="838" width="330" height="92" rx="12" fill="#F7EDD9" stroke="#E4C99A" stroke-width="1.5"/>
+<text x="720" y="868" class="s" font-size="22" font-weight="600" fill="#1F2A30" xml:space="preserve">RabbitMQ</text>
+<text x="720" y="892" class="m" font-size="17.5" fill="#3C4A51" xml:space="preserve">exchange karvan.events · topic</text>
+<text x="720" y="915" class="m" font-size="17.5" fill="#3C4A51" xml:space="preserve">queue notification-service</text>
+<path d="M 1034 884 L 1243 884 Q 1254 884 1254 873 L 1254 441 Q 1254 430 1265 430 L 1276.64 430" fill="none" stroke="#A86F22" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6"/><polygon points="1286,430 1274,435.8 1274,424.2" fill="#A86F22" stroke="#A86F22" stroke-width="1" stroke-linejoin="round"/>
+<text x="1082" y="873" class="s" font-size="18" fill="#5F6C72" xml:space="preserve">consumes</text>
+<path d="M 1286 492 L 1279 492 Q 1272 492 1272 499 L 1272 893 Q 1272 902 1281 902 L 1290.64 902" fill="none" stroke="#A86F22" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6"/><polygon points="1300,902 1288,907.8 1288,896.2" fill="#A86F22" stroke="#A86F22" stroke-width="1" stroke-linejoin="round"/>
+<text x="1281" y="606" class="m" font-size="17.5" fill="#3C4A51" xml:space="preserve">SMTP :1025</text>
+<rect x="1300" y="843" width="252" height="92" rx="12" fill="#1F2A30" opacity="0.07" filter="url(#shadow-md)"/>
+<rect x="1300" y="838" width="252" height="92" rx="12" fill="#FDFBF6" stroke="#CFC7B7" stroke-width="1.5"/>
+<text x="1316" y="868" class="s" font-size="22" font-weight="600" fill="#1F2A30" xml:space="preserve">Mailpit</text>
+<rect x="1492.6" y="850" width="48" height="24" rx="6" fill="#E7F1EE" stroke="#B9D6D0" stroke-width="1.3"/><text x="1516.6" y="867.27" class="m" font-size="15.5" font-weight="700" fill="#164F4B" text-anchor="middle" xml:space="preserve">8025</text>
+<text x="1316" y="892" class="m" font-size="17.5" fill="#3C4A51" xml:space="preserve">SMTP :1025 · UI :8025</text>
+<text x="1316" y="915" class="s" font-size="18" fill="#5F6C72" xml:space="preserve">order + alert emails</text>
+<text x="48" y="856" class="s" font-size="16.5" font-weight="600" fill="#1E6B66" letter-spacing="2" xml:space="preserve">LEGEND</text>
+<path d="M 48 884 L 84.2 884" fill="none" stroke="#1E6B66" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="92,884 82,889 82,879" fill="#1E6B66" stroke="#1E6B66" stroke-width="1" stroke-linejoin="round"/>
+<text x="102" y="890" class="s" font-size="18" fill="#3C4A51" xml:space="preserve">Synchronous REST call</text>
+<path d="M 320 884 L 355.42 884" fill="none" stroke="#A86F22" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6"/><polygon points="364,884 353,889.4 353,878.6" fill="#A86F22" stroke="#A86F22" stroke-width="1" stroke-linejoin="round"/>
+<text x="374" y="890" class="s" font-size="18" fill="#3C4A51" xml:space="preserve">Asynchronous message</text>
+<path d="M 48 902.4 L 48 914.6 A 11 3.4 0 0 0 70 914.6 L 70 902.4 Z" fill="#EEEAE1" stroke="#8F897B" stroke-width="1.5" stroke-linejoin="round"/><path d="M 48 902.4 A 11 3.4 0 0 1 70 902.4 A 11 3.4 0 0 1 48 902.4 Z" fill="#F6F2EA" stroke="#8F897B" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="82" y="922" class="s" font-size="18" fill="#3C4A51" xml:space="preserve">Service-owned database</text>
+<text x="320" y="922" class="s" font-size="18" fill="#3C4A51" xml:space="preserve">Retry + circuit breaker on outbound calls</text>
+</svg>

@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Karvan API Documentation</title>
+<link rel="stylesheet" href="file:///C:/Users/Parnas/Documents/deepseek-harness/default-workspace/largescale-assignment/karvan/docs/src/docs.css">
+<style></style>
+</head><body><main class="content">
+
+<div class="doc-head">
+  <div class="eyebrow">Karvan · API reference</div>
+  <h1>Karvan service APIs</h1>
+  <p class="lede">Endpoints, payloads and authentication for the five services behind the Karvan storefront. All public routes are reached through one gateway; each service keeps its own database and contract.</p>
+  <div class="doc-meta">
+    <div>Version<b>1.0.0</b></div>
+    <div>Interface<b>REST / JSON over HTTP</b></div>
+    <div>Source<b>OpenAPI captured from the running services</b></div>
+    <div>Operations documented<b>22 business endpoints</b></div>
+  </div>
+</div>
+
+<h2>1. Reading this reference</h2>
+<p>Every business route is shown at the gateway, with an <code>/api</code> prefix. The gateway strips that prefix and forwards the request to the owning service. For example, <code>POST /api/orders</code> becomes <code>POST /orders</code> on the Order Service. Health and metrics endpoints are not routed through the gateway and are listed separately below.</p>
+<p>In local Docker Compose the gateway answers on <code>http://localhost:8080</code>. In Kubernetes the ingress controller matches the host <code>karvan.local</code> and forwards to the same gateway, so requests need that Host header (or a hosts-file entry) when using a port-forward.</p>
+
+<table><thead><tr><th>Service</th><th>Gateway prefix</th><th>Direct address (local)</th><th>Owns</th><th>Swagger UI</th></tr></thead><tbody><tr><td><b>User Service</b></td><td>`/api/auth`, `/api/users`</td><td><code>http://localhost:8001</code></td><td>PostgreSQL · `karvan_users`</td><td><code>/docs</code> on the service port</td></tr>
+<tr><td><b>Product Service</b></td><td>`/api/products`, `/api/categories`</td><td><code>http://localhost:8002</code></td><td>MongoDB · `karvan_products`</td><td><code>/docs</code> on the service port</td></tr>
+<tr><td><b>Order Service</b></td><td>`/api/orders`</td><td><code>http://localhost:8003</code></td><td>PostgreSQL · `karvan_orders`</td><td><code>/docs</code> on the service port</td></tr>
+<tr><td><b>Payment Service</b></td><td>`/api/payments`</td><td><code>http://localhost:8004</code></td><td>PostgreSQL · `karvan_payments`</td><td><code>/docs</code> on the service port</td></tr>
+<tr><td><b>Notification Service</b></td><td>`/api/notifications`</td><td><code>http://localhost:8005</code></td><td>PostgreSQL · `karvan_notifications`</td><td><code>/docs</code> on the service port</td></tr></tbody></table>
+
+<p>Each service also exposes <code>GET /health</code> (liveness), <code>GET /ready</code> (readiness, including its database; the Notification Service also checks its RabbitMQ consumer) and <code>GET /metrics</code> in Prometheus text format. These operational endpoints are scraped directly and are not part of the public gateway contract.</p>
+<div class="legend">
+  <span><i style="background:#1e6b66"></i>GET</span>
+  <span><i style="background:#b36a22"></i>POST</span>
+  <span><i style="background:#3b6a86"></i>PATCH</span>
+  <span><i style="background:#a84c35"></i>DELETE</span>
+  <span><span class="pill public">Public</span> no token required</span>
+  <span><span class="pill">Bearer JWT</span> access token from the User Service</span>
+</div>
+<div class="note"><b>Where the contracts live.</b> The machine-readable OpenAPI 3.1 documents are saved in <code>docs/openapi/</code> (one file per service). They were captured from the running stack and are the source for this reference. The live services also serve them at <code>/openapi.json</code> and render Swagger UI at <code>/docs</code>.</div>
+
+<h2>2. Authentication and roles</h2>
+<p>The User Service is the only issuer of tokens. It signs HS256 JWTs with a shared secret and the issuer <code>karvan-user-service</code>; the other four services verify the signature locally. This keeps authentication off the synchronous request path while avoiding a per-request call to the User Service.</p>
+<table>
+<thead><tr><th>Token</th><th>Lifetime</th><th>Claim <code>type</code></th><th>Use</th></tr></thead>
+<tbody>
+<tr><td>Access token</td><td>30 minutes</td><td><code>access</code></td><td><code>Authorization: Bearer &lt;token&gt;</code> on protected routes</td></tr>
+<tr><td>Refresh token</td><td>7 days</td><td><code>refresh</code></td><td>POST body to <code>/api/auth/refresh</code>; rejected as a bearer token</td></tr>
+</tbody></table>
+<p>Both tokens carry <code>sub</code> (user id), <code>email</code>, <code>role</code>, <code>iss</code>, <code>aud</code>, <code>iat</code>, <code>exp</code>, <code>type</code> and a unique <code>jti</code>. A request with a missing, malformed, expired or wrong-purpose token gets <code>401</code>; a valid token whose role is not allowed gets <code>403</code>.</p>
+<table>
+<thead><tr><th>Role</th><th>How it is obtained</th><th>What it can do</th></tr></thead>
+<tbody>
+<tr><td><code>customer</code></td><td>Created by <code>POST /api/auth/register</code></td><td>Manage own profile, browse products, place and read own orders, read own payments and notifications</td></tr>
+<tr><td><code>admin</code></td><td>Seeded at startup from <code>ADMIN_EMAIL</code> / <code>ADMIN_PASSWORD</code></td><td>All customer actions, plus product writes, user listing, every customer's orders and fulfilment status changes</td></tr>
+</tbody></table>
+<div class="note"><b>Local demo account.</b> <code>admin@karvan.store</code> / <code>KarvanAdmin!2026</code>. These values are configured for the local Compose and Kubernetes stacks only. They live in <code>.env.example</code> and the local Kubernetes Secret and must be replaced before any public deployment.</div>
+<p>Passwords are hashed with Argon2id and never returned. The seeded account is created only if no user with that email exists. Refresh tokens are stateless; revoking one before expiry would need a denylist and is listed as future work in the report.</p>
+
+<h2>3. Conventions and errors</h2>
+<table>
+<thead><tr><th>Area</th><th>Convention</th></tr></thead>
+<tbody>
+<tr><td>Content type</td><td><code>application/json</code> for requests and responses. Timestamps are UTC ISO 8601 strings.</td></tr>
+<tr><td>Money</td><td>Integer minor units in <code>price_cents</code>, <code>subtotal_cents</code>, <code>shipping_cents</code>, <code>total_cents</code>, <code>amount_cents</code> and <code>line_total_cents</code>. Currency is <code>USD</code>; orders currently accept USD only.</td></tr>
+<tr><td>Identifiers</td><td>Opaque, prefixed strings: <code>usr_…</code>, <code>prd_…</code>, <code>ord_…</code>, <code>pay_…</code>, <code>ntf_…</code>, <code>evt_…</code>. Do not parse them.</td></tr>
+<tr><td>Pagination</td><td>Query parameters <code>page</code> (≥ 1) and <code>limit</code> (1–100, default 20). Responses are <code>{items, page, limit, total, pages}</code>; <code>pages</code> is 0 for an empty result.</td></tr>
+<tr><td>Shipping</td><td>A flat 599 cents below a 10,000-cent subtotal; free at or above 10,000 cents.</td></tr>
+<tr><td>Errors</td><td><code>{"detail": "…"}</code> for handled errors. Validation failures (422) use FastAPI's <code>{"detail": [{"loc", "msg", "type"}]}</code>. <code>X-Request-ID</code> is echoed on every response and forwarded to downstream services when supplied.</td></tr>
+</tbody></table>
+<p><b>Order statuses.</b> A new order is written as <code>PAYMENT_PENDING</code>, then the response reports <code>PAID</code> or <code>PAYMENT_FAILED</code>. Admins may apply only these transitions: <code>PAYMENT_FAILED → CANCELLED</code>, <code>PAID → SHIPPED</code>, <code>SHIPPED → DELIVERED</code>. Invalid transitions return <code>409</code>. Every transition appends an item to <code>events</code>.</p>
+<table>
+<thead><tr><th>Status</th><th>Meaning in this API</th></tr></thead>
+<tbody>
+<tr><td><code>201</code></td><td>Resource created. For <code>POST /api/orders</code> this includes orders whose payment failed; inspect <code>status</code> and <code>payment</code>. For <code>POST /api/payments</code> a declined card is also 201 with <code>status: "failed"</code>.</td></tr>
+<tr><td><code>200</code></td><td>Read succeeded, or an idempotent payment replay returned the stored payment.</td></tr>
+<tr><td><code>204</code></td><td>The operation succeeded and no body is returned (password change, product delete).</td></tr>
+<tr><td><code>401 / 403</code></td><td>Not signed in / signed in but not allowed (wrong role, or reading another user's private resource).</td></tr>
+<tr><td><code>404</code></td><td>Unknown id, slug or order. Order and notification reads hide other customers' records behind 404/403 respectively.</td></tr>
+<tr><td><code>409</code></td><td>Duplicate email, SKU or slug; idempotency key reused for a different payment request; invalid order-status transition.</td></tr>
+<tr><td><code>422</code></td><td>Body or query failed validation, including unknown fields and invalid enum values.</td></tr>
+<tr><td><code>503</code></td><td>A required dependency (catalog, database or payment processor) is unavailable. The gateway itself only returns 502/504 on transport failure.</td></tr>
+</tbody></table>
+
+<h2>4. Payment test tokens</h2>
+<p>Payment behaviour is selected with <code>payment_token</code>. The Order Service forwards the same token, retries only transport failures and 5xx responses, and never retries a decline. <code>tok_timeout</code> exists to prove that retries are safe: the payment is committed and the response is then delayed, so the retry with the same <code>Idempotency-Key</code> finds it instead of charging twice.</p>
+<table>
+<thead><tr><th>Token</th><th>Payment response</th><th>Stored payment</th><th>Order result</th><th>Retried by Order Service?</th></tr></thead>
+<tbody>
+<tr><td><code>tok_success</code></td><td>201, <code>succeeded</code></td><td>Yes</td><td><code>PAID</code></td><td>No</td></tr>
+<tr><td><code>tok_declined</code></td><td>201, <code>failed</code> · <code>card_declined</code></td><td>Yes</td><td><code>PAYMENT_FAILED</code></td><td>No</td></tr>
+<tr><td><code>tok_insufficient_funds</code></td><td>201, <code>failed</code> · <code>insufficient_funds</code></td><td>Yes</td><td><code>PAYMENT_FAILED</code></td><td>No</td></tr>
+<tr><td><code>tok_timeout</code></td><td>201, <code>succeeded</code> after a delay (default 4s)</td><td>Yes, committed before the delay</td><td><code>PAID</code> after one replay</td><td>Yes, on client timeout</td></tr>
+<tr><td><code>tok_error</code></td><td>503, <code>Retry-After: 1</code></td><td>No</td><td><code>PAYMENT_FAILED</code> · <code>payment_service_unavailable</code></td><td>Yes, up to 3 attempts; failure counts toward the circuit breaker</td></tr>
+</tbody></table>
+<p>An <code>Idempotency-Key</code> is required on every <code>POST /api/payments</code>; the Order Service uses the order id. Repeating the key with the same <code>order_id</code>, <code>amount_cents</code>, <code>currency</code> and user returns the stored payment with HTTP 200 without charging again. Reusing a key for a different request returns 409. Direct callers may generate their own key (for example a UUID).</p>
+<div class="note"><b>What the caller sees after a failed payment.</b> The order remains stored with <code>PAYMENT_FAILED</code>, the failed payment id when a payment was recorded, and a failure code. The outbox publishes <code>order.payment_failed</code>, so the customer receives an email explaining that no charge was completed and that they can try again. A fresh <code>POST /api/orders</code> starts a new order and a new payment.</div>
+
+<h2>5. Endpoint index</h2>
+<p>All 22 business operations, in the order they are documented. “Signed-in” means any valid bearer token; ownership and role restrictions are stated per operation.</p>
+<table><thead><tr><th>Service</th><th>Method</th><th>Gateway path</th><th>Operation</th><th>Access</th></tr></thead><tbody><tr><td>User Service</td><td><span class="method post" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">POST</span></td><td><code>/api/auth/register</code></td><td>Register</td><td>Public</td></tr><tr><td>User Service</td><td><span class="method post" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">POST</span></td><td><code>/api/auth/login</code></td><td>Login</td><td>Public</td></tr><tr><td>User Service</td><td><span class="method post" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">POST</span></td><td><code>/api/auth/refresh</code></td><td>Refresh</td><td>Public</td></tr><tr><td>User Service</td><td><span class="method get" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">GET</span></td><td><code>/api/users/me</code></td><td>Read Profile</td><td>Signed-in user</td></tr><tr><td>User Service</td><td><span class="method patch" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">PATCH</span></td><td><code>/api/users/me</code></td><td>Update Profile</td><td>Signed-in user</td></tr><tr><td>User Service</td><td><span class="method post" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">POST</span></td><td><code>/api/users/me/password</code></td><td>Change Password</td><td>Signed-in user</td></tr><tr><td>User Service</td><td><span class="method get" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">GET</span></td><td><code>/api/users</code></td><td>List Users</td><td>Admin</td></tr><tr><td>User Service</td><td><span class="method get" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">GET</span></td><td><code>/api/users/{user_id}</code></td><td>Get User</td><td>Admin</td></tr><tr><td>Product Service</td><td><span class="method get" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">GET</span></td><td><code>/api/products</code></td><td>List Products</td><td>Public</td></tr><tr><td>Product Service</td><td><span class="method post" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">POST</span></td><td><code>/api/products</code></td><td>Create Product</td><td>Admin</td></tr><tr><td>Product Service</td><td><span class="method get" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">GET</span></td><td><code>/api/products/{id_or_slug}</code></td><td>Get Product</td><td>Public</td></tr><tr><td>Product Service</td><td><span class="method get" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">GET</span></td><td><code>/api/categories</code></td><td>List Categories</td><td>Public</td></tr><tr><td>Product Service</td><td><span class="method patch" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">PATCH</span></td><td><code>/api/products/{product_id}</code></td><td>Update Product</td><td>Admin</td></tr><tr><td>Product Service</td><td><span class="method delete" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">DELETE</span></td><td><code>/api/products/{product_id}</code></td><td>Delete Product</td><td>Admin</td></tr><tr><td>Order Service</td><td><span class="method post" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">POST</span></td><td><code>/api/orders</code></td><td>Create Order</td><td>Signed-in user</td></tr><tr><td>Order Service</td><td><span class="method get" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">GET</span></td><td><code>/api/orders</code></td><td>List Orders</td><td>Signed-in; `all=true` is admin-only</td></tr><tr><td>Order Service</td><td><span class="method get" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">GET</span></td><td><code>/api/orders/{order_id}</code></td><td>Get Order</td><td>Owner or admin</td></tr><tr><td>Order Service</td><td><span class="method patch" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">PATCH</span></td><td><code>/api/orders/{order_id}/status</code></td><td>Update Order Status</td><td>Admin</td></tr><tr><td>Payment Service</td><td><span class="method post" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">POST</span></td><td><code>/api/payments</code></td><td>Create Payment</td><td>Signed-in</td></tr><tr><td>Payment Service</td><td><span class="method get" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">GET</span></td><td><code>/api/payments</code></td><td>List Payments</td><td>Own payments; admin sees all</td></tr><tr><td>Payment Service</td><td><span class="method get" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">GET</span></td><td><code>/api/payments/{payment_id}</code></td><td>Get Payment</td><td>Owner or admin</td></tr><tr><td>Notification Service</td><td><span class="method get" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">GET</span></td><td><code>/api/notifications</code></td><td>List Notifications</td><td>Own notifications; admin sees all</td></tr><tr><td>Notification Service</td><td><span class="method get" style="font-size:7pt;min-width:12mm;padding:0.7mm 1.6mm">GET</span></td><td><code>/api/notifications/{notification_id}</code></td><td>Get Notification</td><td>Owner or admin</td></tr></tbody></table>
+
+<h2>6. Quick start</h2>
+<p>The shortest path through the system is a registration, a catalog read, one paid order and the notification record that follows. The commands run against the gateway on <code>localhost:8080</code> and always send the Kubernetes host header, which Docker Compose ignores.</p>
+<pre><code>BASE=http://localhost:8080
+ACCEPT='Accept: application/json'
+HOST='Host: karvan.local'
+
+# 1. Create a customer (use a fresh email each time)
+TOKEN=$(curl -s -X POST "$BASE/api/auth/register" \
+  -H "$HOST" -H "$ACCEPT" -H 'Content-Type: application/json' \
+  -d '{"email":"maya@example.com","password":"correct-horse-9","full_name":"Maya Buyer"}' \
+  | jq -r .access_token)
+
+# 2. Browse the seeded catalog
+curl -s "$BASE/api/products?q=lamp&amp;in_stock=true" -H "$HOST" | jq '.items[] | {id, name, price_cents}'
+
+# 3. Place an order; 201 can still mean a failed payment, so check .status
+ORDER=$(curl -s -X POST "$BASE/api/orders" \
+  -H "$HOST" -H "$ACCEPT" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -H 'X-Request-ID: quickstart-1' \
+  -d '{"items":[{"product_id":"prd_linen_mat","quantity":1},{"product_id":"prd_field_notes","quantity":2}],
+       "shipping":{"full_name":"Maya Buyer","address_line":"12 Niloofar Street","city":"Tehran",
+                   "postal_code":"1234567890","country":"IR"},
+       "payment_token":"tok_success"}')
+echo "$ORDER" | jq '{id, status, subtotal_cents, shipping_cents, total_cents}'
+ORDER_ID=$(echo "$ORDER" | jq -r .id)
+
+# 4. The email is asynchronous. Poll the notification record until it is sent.
+sleep 2
+curl -s "$BASE/api/notifications?order_id=$ORDER_ID" \
+  -H "$HOST" -H "Authorization: Bearer $TOKEN" \
+  | jq '.items[0] | {status, subject, recipient_email}'</code></pre>
+<p>The same request is visible in the Mailpit web UI at <code>http://localhost:8025</code> (Docker Compose), or after <code>kubectl -n karvan port-forward svc/mailpit 8025:8025</code> on Kubernetes. The Order Service queues <code>order.paid</code> through its transactional outbox; the publisher and the Notification consumer normally deliver within a second or two.</p>
+<div class="note"><b>Retrying a timed-out order.</b> Replace <code>tok_success</code> with <code>tok_timeout</code>. The Order Service’s first payment call gives up after 1.5 seconds; its second attempt reuses the same idempotency key and receives the already-stored payment. Check with <code>GET /api/payments?order_id=$ORDER_ID</code>: there is exactly one payment.</div>
+
+<h2 class="chapter">7. User Service</h2>
+<div class="service-banner"><span class="big">User Service</span><span class="small">port 8001 · PostgreSQL · `karvan_users`</span><span class="route">`/api/auth`, `/api/users`</span></div>
+<p>Owns accounts and the only copy of password hashes. Registration hashes the password with Argon2id; login issues an HS256 access token (30 minutes) and refresh token (7 days). All other services verify those tokens locally with the shared signing key, so an authenticated request does not cause a call back to this service.</p>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method post">POST</span><span class="path">/api/auth/register</span><span class="op-id">register_auth_register_post</span></div>
+<p class="endpoint-desc">Creates a customer account, hashes the password with Argon2id and returns an access/refresh token pair with the new profile.</p>
+<div class="api-meta"><span class="pill public">Public</span><span class="pill">direct: <code>/auth/register</code></span></div>
+<h4>Request body — <span class='mono'>RegisterRequest</span></h4>
+<table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>email</code></td><td>email</td><td>yes</td><td>—</td></tr><tr><td><code>password</code></td><td>string</td><td>yes</td><td>8–128 characters</td></tr><tr><td><code>full_name</code></td><td>string</td><td>yes</td><td>1–120 characters</td></tr></tbody></table>
+<p class="small muted" style="margin-bottom:1.2mm">Example request body (illustrative values)</p><pre><code>{
+  &quot;email&quot;: &quot;maya@example.com&quot;,
+  &quot;password&quot;: &quot;correct-horse-9&quot;,
+  &quot;full_name&quot;: &quot;Maya Buyer&quot;
+}</code></pre>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">201</span><span>Created</span><span class="schema">TokenResponse</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+<div class="note">Duplicate email (case-insensitive) returns 409. Passwords must be 8–128 characters.</div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method post">POST</span><span class="path">/api/auth/login</span><span class="op-id">login_auth_login_post</span></div>
+<p class="endpoint-desc">Verifies credentials and issues a fresh token pair. Unknown email and wrong password return the same 401 response.</p>
+<div class="api-meta"><span class="pill public">Public</span><span class="pill">direct: <code>/auth/login</code></span></div>
+<h4>Request body — <span class='mono'>LoginRequest</span></h4>
+<table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>email</code></td><td>email</td><td>yes</td><td>—</td></tr><tr><td><code>password</code></td><td>string</td><td>yes</td><td>1–128 characters</td></tr></tbody></table>
+<p class="small muted" style="margin-bottom:1.2mm">Example request body (illustrative values)</p><pre><code>{
+  &quot;email&quot;: &quot;maya@example.com&quot;,
+  &quot;password&quot;: &quot;correct-horse-9&quot;
+}</code></pre>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">TokenResponse</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method post">POST</span><span class="path">/api/auth/refresh</span><span class="op-id">refresh_auth_refresh_post</span></div>
+<p class="endpoint-desc">Exchanges a valid refresh token for a new access/refresh pair. Access tokens are rejected here.</p>
+<div class="api-meta"><span class="pill public">Public</span><span class="pill">direct: <code>/auth/refresh</code></span></div>
+<h4>Request body — <span class='mono'>RefreshRequest</span></h4>
+<table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>refresh_token</code></td><td>string</td><td>yes</td><td>at least 10 characters</td></tr></tbody></table>
+<p class="small muted" style="margin-bottom:1.2mm">Example request body (illustrative values)</p><pre><code>{
+  &quot;refresh_token&quot;: &quot;eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\u2026&quot;
+}</code></pre>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">TokenResponse</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method get">GET</span><span class="path">/api/users/me</span><span class="op-id">read_profile_users_me_get</span></div>
+<p class="endpoint-desc">Returns the signed-in user&#x27;s profile.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Signed-in user</span><span class="pill">direct: <code>/users/me</code></span></div>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">UserOut</span></div></div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method patch">PATCH</span><span class="path">/api/users/me</span><span class="op-id">update_profile_users_me_patch</span></div>
+<p class="endpoint-desc">Updates editable profile fields. Email and role cannot be changed; an empty body returns 422.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Signed-in user</span><span class="pill">direct: <code>/users/me</code></span></div>
+<h4>Request body — <span class='mono'>UserUpdate</span></h4>
+<table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>full_name</code></td><td>string (nullable)</td><td>no</td><td>1–120 characters</td></tr><tr><td><code>phone</code></td><td>string (nullable)</td><td>no</td><td>at most 30 characters</td></tr><tr><td><code>address_line</code></td><td>string (nullable)</td><td>no</td><td>at most 200 characters</td></tr><tr><td><code>city</code></td><td>string (nullable)</td><td>no</td><td>at most 80 characters</td></tr><tr><td><code>postal_code</code></td><td>string (nullable)</td><td>no</td><td>at most 20 characters</td></tr><tr><td><code>country</code></td><td>string (nullable)</td><td>no</td><td>at most 80 characters</td></tr></tbody></table>
+<p class="small muted" style="margin-bottom:1.2mm">Example request body (illustrative values)</p><pre><code>{
+  &quot;full_name&quot;: &quot;Maya Buyer&quot;,
+  &quot;phone&quot;: &quot;+98 912 000 0000&quot;,
+  &quot;address_line&quot;: &quot;12 Niloofar Street&quot;,
+  &quot;city&quot;: &quot;Tehran&quot;,
+  &quot;postal_code&quot;: &quot;1234567890&quot;,
+  &quot;country&quot;: &quot;IR&quot;
+}</code></pre>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">UserOut</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+<div class="note">Only `full_name`, `phone`, `address_line`, `city`, `postal_code` and `country` are accepted. Unknown fields return 422.</div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method post">POST</span><span class="path">/api/users/me/password</span><span class="op-id">change_password_users_me_password_post</span></div>
+<p class="endpoint-desc">Changes the password after checking the current one. Returns 204 on success.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Signed-in user</span><span class="pill">direct: <code>/users/me/password</code></span></div>
+<h4>Request body — <span class='mono'>PasswordChangeRequest</span></h4>
+<table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>current_password</code></td><td>string</td><td>yes</td><td>1–128 characters</td></tr><tr><td><code>new_password</code></td><td>string</td><td>yes</td><td>8–128 characters</td></tr></tbody></table>
+<p class="small muted" style="margin-bottom:1.2mm">Example request body (illustrative values)</p><pre><code>{
+  &quot;current_password&quot;: &quot;correct-horse-9&quot;,
+  &quot;new_password&quot;: &quot;a-longer-password-7&quot;
+}</code></pre>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">204</span><span>No content</span><span class="schema">—</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method get">GET</span><span class="path">/api/users</span><span class="op-id">list_users_users_get</span></div>
+<p class="endpoint-desc">Admin-only paginated list of accounts, newest first.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Admin</span><span class="pill">direct: <code>/users</code></span></div>
+<h4>Parameters</h4><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>page</code></td><td>query</td><td>integer</td><td>no</td><td>≥ 1; default `1`</td></tr><tr><td><code>limit</code></td><td>query</td><td>integer</td><td>no</td><td>1–100 inclusive; default `20`</td></tr></tbody></table>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">UserListResponse</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method get">GET</span><span class="path">/api/users/{user_id}</span><span class="op-id">get_user_users__user_id__get</span></div>
+<p class="endpoint-desc">Admin-only lookup of one account.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Admin</span><span class="pill">direct: <code>/users/{user_id}</code></span></div>
+<h4>Parameters</h4><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>user_id</code></td><td>path</td><td>string</td><td>yes</td><td>—</td></tr></tbody></table>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">UserOut</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<h2 class="chapter">8. Product Service</h2>
+<div class="service-banner"><span class="big">Product Service</span><span class="small">port 8002 · MongoDB · `karvan_products`</span><span class="route">`/api/products`, `/api/categories`</span></div>
+<p>The catalog lives in MongoDB because product documents are read far more often than they are written and carry flexible tags. Reads are public. Writes require an admin token and enforce unique SKUs and slugs. Search is a case-insensitive substring match over name, description, tags and category; the seed catalog contains 16 products.</p>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method get">GET</span><span class="path">/api/products</span><span class="op-id">list_products_products_get</span></div>
+<p class="endpoint-desc">Public catalog search with a case-insensitive substring match over name, description, tags and category, plus filters, sorting and pagination.</p>
+<div class="api-meta"><span class="pill public">Public</span><span class="pill">direct: <code>/products</code></span></div>
+<h4>Parameters</h4><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>q</code></td><td>query</td><td>string (nullable)</td><td>no</td><td>Case-insensitive substring match on name, description, tags or category</td></tr><tr><td><code>category</code></td><td>query</td><td>string (nullable)</td><td>no</td><td>Exact category name, case-insensitive</td></tr><tr><td><code>min_price</code></td><td>query</td><td>integer (nullable)</td><td>no</td><td>Lowest price in cents, inclusive · ≥ 0</td></tr><tr><td><code>max_price</code></td><td>query</td><td>integer (nullable)</td><td>no</td><td>Highest price in cents, inclusive · ≥ 0</td></tr><tr><td><code>in_stock</code></td><td>query</td><td>boolean (nullable)</td><td>no</td><td>true for stock above zero, false for out-of-stock products</td></tr><tr><td><code>sort</code></td><td>query</td><td>string</td><td>no</td><td>one of `newest`, `price_asc`, `price_desc`, `name`; default `newest`</td></tr><tr><td><code>page</code></td><td>query</td><td>integer</td><td>no</td><td>≥ 1; default `1`</td></tr><tr><td><code>limit</code></td><td>query</td><td>integer</td><td>no</td><td>1–100 inclusive; default `20`</td></tr></tbody></table>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">ProductListResponse</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method post">POST</span><span class="path">/api/products</span><span class="op-id">create_product_products_post</span></div>
+<p class="endpoint-desc">Adds a product. Requires an admin token; SKU and explicit slug must be unique. An omitted slug is generated from the name.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Admin</span><span class="pill">direct: <code>/products</code></span></div>
+<h4>Request body — <span class='mono'>ProductCreate</span></h4>
+<table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>sku</code></td><td>string</td><td>yes</td><td>3–32 characters</td></tr><tr><td><code>name</code></td><td>string</td><td>yes</td><td>1–120 characters</td></tr><tr><td><code>slug</code></td><td>string (nullable)</td><td>no</td><td>at most 120 characters; pattern `^[a-z0-9]+(?:-[a-z0-9]+)*$`</td></tr><tr><td><code>description</code></td><td>string</td><td>no</td><td>at most 2000 characters; default ``</td></tr><tr><td><code>category</code></td><td>string</td><td>yes</td><td>1–60 characters</td></tr><tr><td><code>price_cents</code></td><td>integer</td><td>yes</td><td>≥ 0.0</td></tr><tr><td><code>currency</code></td><td>string</td><td>no</td><td>pattern `^[A-Z]{3}$`; default `USD`</td></tr><tr><td><code>stock</code></td><td>integer</td><td>yes</td><td>≥ 0.0</td></tr><tr><td><code>tags</code></td><td>string[]</td><td>no</td><td>—</td></tr><tr><td><code>image_url</code></td><td>uri (nullable)</td><td>no</td><td>1–2083 characters</td></tr></tbody></table>
+<p class="small muted" style="margin-bottom:1.2mm">Example request body (illustrative values)</p><pre><code>{
+  &quot;sku&quot;: &quot;KAR-DESK-21&quot;,
+  &quot;name&quot;: &quot;Linen Desk Mat&quot;,
+  &quot;slug&quot;: &quot;linen-desk-mat&quot;,
+  &quot;description&quot;: &quot;A wide linen mat for a tidy desk.&quot;,
+  &quot;category&quot;: &quot;Desk&quot;,
+  &quot;price_cents&quot;: 3900,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;stock&quot;: 40,
+  &quot;tags&quot;: [
+    &quot;desk&quot;,
+    &quot;linen&quot;
+  ]
+}</code></pre>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">201</span><span>Created</span><span class="schema">Product</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method get">GET</span><span class="path">/api/products/{id_or_slug}</span><span class="op-id">get_product_products__id_or_slug__get</span></div>
+<p class="endpoint-desc">Fetches one product by its `prd_…` id or its URL slug.</p>
+<div class="api-meta"><span class="pill public">Public</span><span class="pill">direct: <code>/products/{id_or_slug}</code></span></div>
+<h4>Parameters</h4><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>id_or_slug</code></td><td>path</td><td>string</td><td>yes</td><td>—</td></tr></tbody></table>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">Product</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method get">GET</span><span class="path">/api/categories</span><span class="op-id">list_categories_categories_get</span></div>
+<p class="endpoint-desc">Lists categories with the number of products in each, sorted by name.</p>
+<div class="api-meta"><span class="pill public">Public</span><span class="pill">direct: <code>/categories</code></span></div>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">CategorySummary[]</span></div></div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method patch">PATCH</span><span class="path">/api/products/{product_id}</span><span class="op-id">update_product_products__product_id__patch</span></div>
+<p class="endpoint-desc">Partially updates a product. At least one editable field is required; unknown or empty payloads return 422.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Admin</span><span class="pill">direct: <code>/products/{product_id}</code></span></div>
+<h4>Parameters</h4><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>product_id</code></td><td>path</td><td>string</td><td>yes</td><td>—</td></tr></tbody></table>
+<h4>Request body — <span class='mono'>ProductUpdate</span></h4>
+<table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>sku</code></td><td>string (nullable)</td><td>no</td><td>3–32 characters</td></tr><tr><td><code>name</code></td><td>string (nullable)</td><td>no</td><td>1–120 characters</td></tr><tr><td><code>slug</code></td><td>string (nullable)</td><td>no</td><td>at most 120 characters; pattern `^[a-z0-9]+(?:-[a-z0-9]+)*$`</td></tr><tr><td><code>description</code></td><td>string (nullable)</td><td>no</td><td>at most 2000 characters</td></tr><tr><td><code>category</code></td><td>string (nullable)</td><td>no</td><td>1–60 characters</td></tr><tr><td><code>price_cents</code></td><td>integer (nullable)</td><td>no</td><td>≥ 0.0</td></tr><tr><td><code>currency</code></td><td>string (nullable)</td><td>no</td><td>pattern `^[A-Z]{3}$`</td></tr><tr><td><code>stock</code></td><td>integer (nullable)</td><td>no</td><td>≥ 0.0</td></tr><tr><td><code>tags</code></td><td>string[] (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>image_url</code></td><td>uri (nullable)</td><td>no</td><td>1–2083 characters</td></tr></tbody></table>
+<p class="small muted" style="margin-bottom:1.2mm">Example request body (illustrative values)</p><pre><code>{
+  &quot;sku&quot;: &quot;KAR-DESK-21&quot;,
+  &quot;name&quot;: &quot;Linen Desk Mat&quot;,
+  &quot;slug&quot;: &quot;linen-desk-mat&quot;,
+  &quot;description&quot;: &quot;A wide linen mat for a tidy desk.&quot;,
+  &quot;category&quot;: &quot;Desk&quot;,
+  &quot;price_cents&quot;: 3900,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;stock&quot;: 40,
+  &quot;tags&quot;: [
+    &quot;desk&quot;,
+    &quot;linen&quot;
+  ]
+}</code></pre>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">Product</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method delete">DELETE</span><span class="path">/api/products/{product_id}</span><span class="op-id">delete_product_products__product_id__delete</span></div>
+<p class="endpoint-desc">Deletes a product. Historical orders keep their own item snapshots and are unaffected.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Admin</span><span class="pill">direct: <code>/products/{product_id}</code></span></div>
+<h4>Parameters</h4><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>product_id</code></td><td>path</td><td>string</td><td>yes</td><td>—</td></tr></tbody></table>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">204</span><span>No content</span><span class="schema">—</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<h2 class="chapter">9. Order Service</h2>
+<div class="service-banner"><span class="big">Order Service</span><span class="small">port 8003 · PostgreSQL · `karvan_orders`</span><span class="route">`/api/orders`</span></div>
+<p>Coordinates checkout. It reads product prices and stock from the Product Service, charges the Payment Service, and stores the order, its status history and an outbox row in one database. A background publisher drains the outbox to RabbitMQ. Prices and product names are copied into order items so later catalog edits do not rewrite history.</p>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method post">POST</span><span class="path">/api/orders</span><span class="op-id">create_order_orders_post</span></div>
+<p class="endpoint-desc">Prices the cart from the Product Service, applies the shipping rule, stores the order and charges the Payment Service with retries. A declined or unavailable payment still returns 201, with order status `PAYMENT_FAILED`.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Signed-in user</span><span class="pill">direct: <code>/orders</code></span></div>
+<h4>Request body — <span class='mono'>OrderCreate</span></h4>
+<table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>items</code></td><td>OrderItemCreate[]</td><td>yes</td><td>1–20 items</td></tr><tr><td><code>shipping</code></td><td>ShippingAddress</td><td>yes</td><td>—</td></tr><tr><td><code>payment_token</code></td><td>string</td><td>no</td><td>one of `tok_success`, `tok_declined`, `tok_insufficient_funds`, `tok_timeout`, `tok_error`; default `tok_success`</td></tr></tbody></table>
+<p class="small muted" style="margin-bottom:1.2mm">Example request body (illustrative values)</p><pre><code>{
+  &quot;items&quot;: [
+    {
+      &quot;product_id&quot;: &quot;string&quot;,
+      &quot;quantity&quot;: 1
+    }
+  ],
+  &quot;shipping&quot;: {
+    &quot;full_name&quot;: &quot;string&quot;,
+    &quot;address_line&quot;: &quot;string&quot;,
+    &quot;city&quot;: &quot;string&quot;,
+    &quot;postal_code&quot;: &quot;string&quot;,
+    &quot;country&quot;: &quot;string&quot;
+  },
+  &quot;payment_token&quot;: &quot;tok_success&quot;
+}</code></pre>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">201</span><span>Created</span><span class="schema">OrderOut</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+<div class="note">A 201 response means the order resource exists. Check `status` (`PAID` or `PAYMENT_FAILED`) and `payment.failure_code` to decide what happened. `503` is returned before an order is created if the catalog cannot be reached.</div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method get">GET</span><span class="path">/api/orders</span><span class="op-id">list_orders_orders_get</span></div>
+<p class="endpoint-desc">Lists the caller&#x27;s orders, newest first. Admins can pass `all=true` to see every customer&#x27;s orders. Filter by `status`.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Signed-in; `all=true` is admin-only</span><span class="pill">direct: <code>/orders</code></span></div>
+<h4>Parameters</h4><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>all</code></td><td>query</td><td>boolean</td><td>no</td><td>Admins only: include every customer&#x27;s orders · default `False`</td></tr><tr><td><code>status</code></td><td>query</td><td>string (nullable)</td><td>no</td><td>one of `PAYMENT_PENDING`, `PAYMENT_FAILED`, `PAID`, `SHIPPED`, `DELIVERED`, `CANCELLED`</td></tr><tr><td><code>page</code></td><td>query</td><td>integer</td><td>no</td><td>≥ 1; default `1`</td></tr><tr><td><code>limit</code></td><td>query</td><td>integer</td><td>no</td><td>1–100 inclusive; default `20`</td></tr></tbody></table>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">OrderListResponse</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+<div class="note">`all=true` with a customer token returns 403. Status values: `PAYMENT_PENDING`, `PAYMENT_FAILED`, `PAID`, `SHIPPED`, `DELIVERED`, `CANCELLED`.</div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method get">GET</span><span class="path">/api/orders/{order_id}</span><span class="op-id">get_order_orders__order_id__get</span></div>
+<p class="endpoint-desc">Returns an order with item snapshots, payment summary and status history. Only the owner or an admin may read it.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Owner or admin</span><span class="pill">direct: <code>/orders/{order_id}</code></span></div>
+<h4>Parameters</h4><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>order_id</code></td><td>path</td><td>string</td><td>yes</td><td>—</td></tr></tbody></table>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">OrderOut</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method patch">PATCH</span><span class="path">/api/orders/{order_id}/status</span><span class="op-id">update_order_status_orders__order_id__status_patch</span></div>
+<p class="endpoint-desc">Admin-only fulfilment transition: `PAYMENT_FAILED → CANCELLED`, `PAID → SHIPPED`, or `SHIPPED → DELIVERED`. Records a timestamped event; other transitions return 409.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Admin</span><span class="pill">direct: <code>/orders/{order_id}/status</code></span></div>
+<h4>Parameters</h4><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>order_id</code></td><td>path</td><td>string</td><td>yes</td><td>—</td></tr></tbody></table>
+<h4>Request body — <span class='mono'>OrderStatusUpdate</span></h4>
+<table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>status</code></td><td>string</td><td>yes</td><td>one of `SHIPPED`, `DELIVERED`, `CANCELLED`</td></tr><tr><td><code>note</code></td><td>string (nullable)</td><td>no</td><td>at most 300 characters</td></tr></tbody></table>
+<p class="small muted" style="margin-bottom:1.2mm">Example request body (illustrative values)</p><pre><code>{
+  &quot;status&quot;: &quot;SHIPPED&quot;,
+  &quot;note&quot;: &quot;Handed to the courier&quot;
+}</code></pre>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">OrderOut</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<h2 class="chapter">10. Payment Service</h2>
+<div class="service-banner"><span class="big">Payment Service</span><span class="small">port 8004 · PostgreSQL · `karvan_payments`</span><span class="route">`/api/payments`</span></div>
+<p>A deliberately simulated card processor. It stores one payment per idempotency key and lets callers choose an outcome with a test token. A business decline is a stored `failed` payment returned with HTTP 201; a simulated outage returns HTTP 503 and stores nothing. Replaying a key with the same request returns the original payment with HTTP 200.</p>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method post">POST</span><span class="path">/api/payments</span><span class="op-id">create_payment_payments_post</span></div>
+<p class="endpoint-desc">Processes a simulated payment. Requires `Idempotency-Key`; replaying the same key with the same request returns the stored payment. `tok_error` simulates a processor outage and stores nothing.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Signed-in</span><span class="pill">direct: <code>/payments</code></span></div>
+<h4>Parameters</h4><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>Idempotency-Key</code></td><td>header</td><td>string</td><td>yes</td><td>1–128 characters</td></tr></tbody></table>
+<h4>Request body — <span class='mono'>PaymentCreate</span></h4>
+<table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>order_id</code></td><td>string</td><td>yes</td><td>3–64 characters</td></tr><tr><td><code>amount_cents</code></td><td>integer</td><td>yes</td><td>≥ 1.0</td></tr><tr><td><code>currency</code></td><td>`&quot;USD&quot;`</td><td>no</td><td>must be `&quot;USD&quot;`; default `USD`</td></tr><tr><td><code>payment_token</code></td><td>string</td><td>yes</td><td>one of `tok_success`, `tok_declined`, `tok_insufficient_funds`, `tok_timeout`, `tok_error`</td></tr></tbody></table>
+<p class="small muted" style="margin-bottom:1.2mm">Example request body (illustrative values)</p><pre><code>{
+  &quot;order_id&quot;: &quot;ord_5a05106c1ff445f0b87243b0&quot;,
+  &quot;amount_cents&quot;: 9299,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;payment_token&quot;: &quot;tok_success&quot;
+}</code></pre>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">PaymentOut</span></div><div class="response-row"><span class="code">201</span><span>Created</span><span class="schema">PaymentOut</span></div><div class="response-row"><span class="code">409</span><span>Conflict</span><span class="schema">—</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div><div class="response-row"><span class="code">503</span><span>Dependency unavailable</span><span class="schema">—</span></div></div>
+<div class="note">Responses: 201 for a new stored payment (success or decline), 200 for an idempotent replay, 409 when the key was used for a different request, 503 for `tok_error`. The raw payment token is never stored or returned.</div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method get">GET</span><span class="path">/api/payments</span><span class="op-id">list_payments_payments_get</span></div>
+<p class="endpoint-desc">Lists payments visible to the caller, newest first: own payments for customers, all for admins. Filter by `order_id` or `status`.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Own payments; admin sees all</span><span class="pill">direct: <code>/payments</code></span></div>
+<h4>Parameters</h4><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>order_id</code></td><td>query</td><td>string (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>status</code></td><td>query</td><td>string (nullable)</td><td>no</td><td>one of `succeeded`, `failed`</td></tr><tr><td><code>page</code></td><td>query</td><td>integer</td><td>no</td><td>≥ 1; default `1`</td></tr><tr><td><code>limit</code></td><td>query</td><td>integer</td><td>no</td><td>1–100 inclusive; default `20`</td></tr></tbody></table>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">PaymentListOut</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method get">GET</span><span class="path">/api/payments/{payment_id}</span><span class="op-id">get_payment_payments__payment_id__get</span></div>
+<p class="endpoint-desc">Returns one payment to its owner or an administrator.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Owner or admin</span><span class="pill">direct: <code>/payments/{payment_id}</code></span></div>
+<h4>Parameters</h4><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>payment_id</code></td><td>path</td><td>string</td><td>yes</td><td>—</td></tr></tbody></table>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">PaymentOut</span></div><div class="response-row"><span class="code">403</span><span>Forbidden</span><span class="schema">—</span></div><div class="response-row"><span class="code">404</span><span>Not found</span><span class="schema">—</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<h2 class="chapter">11. Notification Service</h2>
+<div class="service-banner"><span class="big">Notification Service</span><span class="small">port 8005 · PostgreSQL · `karvan_notifications`</span><span class="route">`/api/notifications`</span></div>
+<p>Consumes `order.paid` and `order.payment_failed` events from RabbitMQ, renders a plain text and HTML email, sends it over SMTP to Mailpit, and keeps one notification record per `event_id`. Duplicate deliveries are acknowledged without sending again. Three failed SMTP attempts move the message to the dead-letter queue.</p>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method get">GET</span><span class="path">/api/notifications</span><span class="op-id">list_notifications_notifications_get</span></div>
+<p class="endpoint-desc">Lists notification records; signed-in users see their own, admins see all. Filter by `order_id` or `status`.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Own notifications; admin sees all</span><span class="pill">direct: <code>/notifications</code></span></div>
+<h4>Parameters</h4><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>order_id</code></td><td>query</td><td>string (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>status</code></td><td>query</td><td>string (nullable)</td><td>no</td><td>one of `pending`, `sent`, `failed`</td></tr><tr><td><code>page</code></td><td>query</td><td>integer</td><td>no</td><td>≥ 1; default `1`</td></tr><tr><td><code>limit</code></td><td>query</td><td>integer</td><td>no</td><td>1–100 inclusive; default `20`</td></tr></tbody></table>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">NotificationListOut</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<article class="endpoint">
+<div class="endpoint-head"><span class="method get">GET</span><span class="path">/api/notifications/{notification_id}</span><span class="op-id">get_notification_notifications__notification_id__get</span></div>
+<p class="endpoint-desc">Returns one notification record to its owner or an administrator.</p>
+<div class="api-meta"><span class="pill">Bearer JWT</span><span class="pill role">Owner or admin</span><span class="pill">direct: <code>/notifications/{notification_id}</code></span></div>
+<h4>Parameters</h4><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>notification_id</code></td><td>path</td><td>string</td><td>yes</td><td>—</td></tr></tbody></table>
+<h4>Responses</h4><div class="response-list"><div class="response-row"><span class="code">200</span><span>OK</span><span class="schema">NotificationOut</span></div><div class="response-row"><span class="code">422</span><span>Validation error</span><span class="schema">HTTPValidationError</span></div></div>
+</article>
+<h2 class="chapter">Appendix A · Schema reference</h2>
+<p>Field-level reference for every named request and response model in the five OpenAPI documents. Required fields are marked <b>yes</b>; types and constraints are copied from the Pydantic definitions. Shared list wrappers follow the same shape described in section 3.</p>
+<h3>User Service</h3>
+<div class="schema-block"><h4><span class="mono">LoginRequest</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>email</code></td><td>email</td><td>yes</td><td>—</td></tr><tr><td><code>password</code></td><td>string</td><td>yes</td><td>1–128 characters</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">PasswordChangeRequest</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>current_password</code></td><td>string</td><td>yes</td><td>1–128 characters</td></tr><tr><td><code>new_password</code></td><td>string</td><td>yes</td><td>8–128 characters</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">RefreshRequest</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>refresh_token</code></td><td>string</td><td>yes</td><td>at least 10 characters</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">RegisterRequest</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>email</code></td><td>email</td><td>yes</td><td>—</td></tr><tr><td><code>password</code></td><td>string</td><td>yes</td><td>8–128 characters</td></tr><tr><td><code>full_name</code></td><td>string</td><td>yes</td><td>1–120 characters</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">TokenResponse</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>access_token</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>refresh_token</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>token_type</code></td><td>string</td><td>no</td><td>default `bearer`</td></tr><tr><td><code>expires_in</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>user</code></td><td>UserOut</td><td>yes</td><td>—</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">UserListResponse</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>items</code></td><td>UserOut[]</td><td>yes</td><td>—</td></tr><tr><td><code>page</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>limit</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>total</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>pages</code></td><td>integer</td><td>yes</td><td>—</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">UserOut</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>email</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>full_name</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>phone</code></td><td>string (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>address_line</code></td><td>string (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>city</code></td><td>string (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>postal_code</code></td><td>string (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>country</code></td><td>string (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>role</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>created_at</code></td><td>date-time</td><td>yes</td><td>—</td></tr><tr><td><code>updated_at</code></td><td>date-time</td><td>yes</td><td>—</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">UserUpdate</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>full_name</code></td><td>string (nullable)</td><td>no</td><td>1–120 characters</td></tr><tr><td><code>phone</code></td><td>string (nullable)</td><td>no</td><td>at most 30 characters</td></tr><tr><td><code>address_line</code></td><td>string (nullable)</td><td>no</td><td>at most 200 characters</td></tr><tr><td><code>city</code></td><td>string (nullable)</td><td>no</td><td>at most 80 characters</td></tr><tr><td><code>postal_code</code></td><td>string (nullable)</td><td>no</td><td>at most 20 characters</td></tr><tr><td><code>country</code></td><td>string (nullable)</td><td>no</td><td>at most 80 characters</td></tr></tbody></table></div>
+<h3>Product Service</h3>
+<div class="schema-block"><h4><span class="mono">CategorySummary</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>name</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>product_count</code></td><td>integer</td><td>yes</td><td>—</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">Product</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>sku</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>name</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>slug</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>description</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>category</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>price_cents</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>currency</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>stock</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>tags</code></td><td>string[]</td><td>yes</td><td>—</td></tr><tr><td><code>image_url</code></td><td>string (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>created_at</code></td><td>date-time</td><td>yes</td><td>—</td></tr><tr><td><code>updated_at</code></td><td>date-time</td><td>yes</td><td>—</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">ProductCreate</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>sku</code></td><td>string</td><td>yes</td><td>3–32 characters</td></tr><tr><td><code>name</code></td><td>string</td><td>yes</td><td>1–120 characters</td></tr><tr><td><code>slug</code></td><td>string (nullable)</td><td>no</td><td>at most 120 characters; pattern `^[a-z0-9]+(?:-[a-z0-9]+)*$`</td></tr><tr><td><code>description</code></td><td>string</td><td>no</td><td>at most 2000 characters; default ``</td></tr><tr><td><code>category</code></td><td>string</td><td>yes</td><td>1–60 characters</td></tr><tr><td><code>price_cents</code></td><td>integer</td><td>yes</td><td>≥ 0.0</td></tr><tr><td><code>currency</code></td><td>string</td><td>no</td><td>pattern `^[A-Z]{3}$`; default `USD`</td></tr><tr><td><code>stock</code></td><td>integer</td><td>yes</td><td>≥ 0.0</td></tr><tr><td><code>tags</code></td><td>string[]</td><td>no</td><td>—</td></tr><tr><td><code>image_url</code></td><td>uri (nullable)</td><td>no</td><td>1–2083 characters</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">ProductListResponse</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>items</code></td><td>Product[]</td><td>yes</td><td>—</td></tr><tr><td><code>page</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>limit</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>total</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>pages</code></td><td>integer</td><td>yes</td><td>—</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">ProductUpdate</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>sku</code></td><td>string (nullable)</td><td>no</td><td>3–32 characters</td></tr><tr><td><code>name</code></td><td>string (nullable)</td><td>no</td><td>1–120 characters</td></tr><tr><td><code>slug</code></td><td>string (nullable)</td><td>no</td><td>at most 120 characters; pattern `^[a-z0-9]+(?:-[a-z0-9]+)*$`</td></tr><tr><td><code>description</code></td><td>string (nullable)</td><td>no</td><td>at most 2000 characters</td></tr><tr><td><code>category</code></td><td>string (nullable)</td><td>no</td><td>1–60 characters</td></tr><tr><td><code>price_cents</code></td><td>integer (nullable)</td><td>no</td><td>≥ 0.0</td></tr><tr><td><code>currency</code></td><td>string (nullable)</td><td>no</td><td>pattern `^[A-Z]{3}$`</td></tr><tr><td><code>stock</code></td><td>integer (nullable)</td><td>no</td><td>≥ 0.0</td></tr><tr><td><code>tags</code></td><td>string[] (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>image_url</code></td><td>uri (nullable)</td><td>no</td><td>1–2083 characters</td></tr></tbody></table></div>
+<h3>Order Service</h3>
+<div class="schema-block"><h4><span class="mono">OrderCreate</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>items</code></td><td>OrderItemCreate[]</td><td>yes</td><td>1–20 items</td></tr><tr><td><code>shipping</code></td><td>ShippingAddress</td><td>yes</td><td>—</td></tr><tr><td><code>payment_token</code></td><td>string</td><td>no</td><td>one of `tok_success`, `tok_declined`, `tok_insufficient_funds`, `tok_timeout`, `tok_error`; default `tok_success`</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">OrderEventOut</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>event_type</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>note</code></td><td>string (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>created_at</code></td><td>date-time</td><td>yes</td><td>—</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">OrderItemCreate</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>product_id</code></td><td>string</td><td>yes</td><td>3–64 characters</td></tr><tr><td><code>quantity</code></td><td>integer</td><td>yes</td><td>1.0–20.0 inclusive</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">OrderItemOut</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>product_id</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>sku</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>name</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>unit_price_cents</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>quantity</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>line_total_cents</code></td><td>integer</td><td>yes</td><td>—</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">OrderListResponse</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>items</code></td><td>OrderOut[]</td><td>yes</td><td>—</td></tr><tr><td><code>page</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>limit</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>total</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>pages</code></td><td>integer</td><td>yes</td><td>—</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">OrderOut</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>user_id</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>customer_email</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>status</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>subtotal_cents</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>shipping_cents</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>total_cents</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>currency</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>items</code></td><td>OrderItemOut[]</td><td>yes</td><td>—</td></tr><tr><td><code>shipping</code></td><td>ShippingAddress</td><td>yes</td><td>—</td></tr><tr><td><code>payment</code></td><td>PaymentInfo</td><td>yes</td><td>—</td></tr><tr><td><code>events</code></td><td>OrderEventOut[]</td><td>yes</td><td>—</td></tr><tr><td><code>created_at</code></td><td>date-time</td><td>yes</td><td>—</td></tr><tr><td><code>updated_at</code></td><td>date-time</td><td>yes</td><td>—</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">OrderStatusUpdate</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>status</code></td><td>string</td><td>yes</td><td>one of `SHIPPED`, `DELIVERED`, `CANCELLED`</td></tr><tr><td><code>note</code></td><td>string (nullable)</td><td>no</td><td>at most 300 characters</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">PaymentInfo</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>payment_id</code></td><td>string (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>status</code></td><td>string (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>failure_code</code></td><td>string (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>failure_message</code></td><td>string (nullable)</td><td>no</td><td>—</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">ShippingAddress</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>full_name</code></td><td>string</td><td>yes</td><td>1–120 characters</td></tr><tr><td><code>address_line</code></td><td>string</td><td>yes</td><td>1–200 characters</td></tr><tr><td><code>city</code></td><td>string</td><td>yes</td><td>1–80 characters</td></tr><tr><td><code>postal_code</code></td><td>string</td><td>yes</td><td>1–20 characters</td></tr><tr><td><code>country</code></td><td>string</td><td>yes</td><td>1–80 characters</td></tr></tbody></table></div>
+<h3>Payment Service</h3>
+<div class="schema-block"><h4><span class="mono">PaymentCreate</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>order_id</code></td><td>string</td><td>yes</td><td>3–64 characters</td></tr><tr><td><code>amount_cents</code></td><td>integer</td><td>yes</td><td>≥ 1.0</td></tr><tr><td><code>currency</code></td><td>`&quot;USD&quot;`</td><td>no</td><td>must be `&quot;USD&quot;`; default `USD`</td></tr><tr><td><code>payment_token</code></td><td>string</td><td>yes</td><td>one of `tok_success`, `tok_declined`, `tok_insufficient_funds`, `tok_timeout`, `tok_error`</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">PaymentListOut</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>items</code></td><td>PaymentOut[]</td><td>yes</td><td>—</td></tr><tr><td><code>page</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>limit</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>total</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>pages</code></td><td>integer</td><td>yes</td><td>—</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">PaymentOut</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>idempotency_key</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>order_id</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>user_id</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>amount_cents</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>currency</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>status</code></td><td>string</td><td>yes</td><td>one of `succeeded`, `failed`</td></tr><tr><td><code>failure_code</code></td><td>string (nullable)</td><td>yes</td><td>—</td></tr><tr><td><code>failure_message</code></td><td>string (nullable)</td><td>yes</td><td>—</td></tr><tr><td><code>provider_reference</code></td><td>string (nullable)</td><td>yes</td><td>—</td></tr><tr><td><code>created_at</code></td><td>date-time</td><td>yes</td><td>—</td></tr><tr><td><code>updated_at</code></td><td>date-time</td><td>yes</td><td>—</td></tr></tbody></table></div>
+<h3>Notification Service</h3>
+<div class="schema-block"><h4><span class="mono">NotificationListOut</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>items</code></td><td>NotificationOut[]</td><td>yes</td><td>—</td></tr><tr><td><code>page</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>limit</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>total</code></td><td>integer</td><td>yes</td><td>—</td></tr><tr><td><code>pages</code></td><td>integer</td><td>yes</td><td>—</td></tr></tbody></table></div>
+<div class="schema-block"><h4><span class="mono">NotificationOut</span></h4><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>event_id</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>event_type</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>order_id</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>user_id</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>recipient_email</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>recipient_name</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>subject</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>body_text</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>status</code></td><td>string</td><td>yes</td><td>—</td></tr><tr><td><code>error</code></td><td>string (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>provider_message_id</code></td><td>string (nullable)</td><td>no</td><td>—</td></tr><tr><td><code>created_at</code></td><td>date-time</td><td>yes</td><td>—</td></tr><tr><td><code>updated_at</code></td><td>date-time</td><td>yes</td><td>—</td></tr><tr><td><code>sent_at</code></td><td>date-time (nullable)</td><td>no</td><td>—</td></tr></tbody></table></div>
+<p class="small muted" style="margin-top:8mm">End of reference. OpenAPI documents: <code>docs/openapi/*.json</code>. Prepared for Karvan 1.0.0.</p>
+</main></body></html>
