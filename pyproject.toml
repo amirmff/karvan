@@ -1,0 +1,22 @@
+[tool.pytest.ini_options]
+testpaths = ["tests", "services"]
+pythonpath = [
+    "libs",
+    "services/user-service",
+    "services/product-service",
+    "services/order-service",
+    "services/payment-service",
+    "services/notification-service",
+]
+addopts = "-q"
+markers = [
+    "integration: runs against the Docker Compose stack",
+]
+
+[tool.coverage.run]
+source = ["libs", "services"]
+omit = ["*/tests/*", "*/__pycache__/*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
