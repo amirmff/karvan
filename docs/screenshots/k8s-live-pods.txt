@@ -1,0 +1,27 @@
+﻿Captured 2026-12-26 23:22:49 UTC
+
+== kubectl get pods -n karvan ==
+NAME                                    READY   STATUS    RESTARTS        AGE   IP            NODE                    NOMINATED NODE   READINESS GATES
+alertmanager-6ffd6659bb-qnpd2           1/1     Running   1 (5m4s ago)    18h   10.244.0.8    desktop-control-plane   <none>           <none>
+gateway-77dc8fcd99-vl72r                1/1     Running   2 (4m50s ago)   18h   10.244.0.10   desktop-control-plane   <none>           <none>
+grafana-69dfd4859-4ggth                 1/1     Running   1 (5m4s ago)    16h   10.244.0.22   desktop-control-plane   <none>           <none>
+mailpit-6f8fcf78d9-zktn4                1/1     Running   2 (5m4s ago)    18h   10.244.0.7    desktop-control-plane   <none>           <none>
+notification-db-0                       1/1     Running   1 (5m4s ago)    18h   10.244.0.13   desktop-control-plane   <none>           <none>
+notification-service-6ccb599bf4-gqtzf   1/1     Running   2 (5m4s ago)    18h   10.244.0.21   desktop-control-plane   <none>           <none>
+order-db-0                              1/1     Running   1 (5m4s ago)    18h   10.244.0.18   desktop-control-plane   <none>           <none>
+order-service-7c8fb586b4-jlbsk          1/1     Running   2 (5m4s ago)    18h   10.244.0.6    desktop-control-plane   <none>           <none>
+payment-db-0                            1/1     Running   1 (5m4s ago)    18h   10.244.0.20   desktop-control-plane   <none>           <none>
+payment-service-76f68b8449-lj2fv        1/1     Running   1 (5m4s ago)    18h   10.244.0.12   desktop-control-plane   <none>           <none>
+payment-service-76f68b8449-mzzbk        1/1     Running   2 (5m4s ago)    18h   10.244.0.16   desktop-control-plane   <none>           <none>
+product-db-0                            1/1     Running   1 (5m4s ago)    17h   10.244.0.24   desktop-control-plane   <none>           <none>
+product-service-76b7485795-cqbxd        1/1     Running   1 (5m4s ago)    18h   10.244.0.17   desktop-control-plane   <none>           <none>
+product-service-76b7485795-xw9dt        1/1     Running   1 (5m4s ago)    18h   10.244.0.11   desktop-control-plane   <none>           <none>
+prometheus-6f8695b877-2knqd             1/1     Running   1 (5m4s ago)    16h   10.244.0.23   desktop-control-plane   <none>           <none>
+rabbitmq-0                              1/1     Running   1 (5m4s ago)    18h   10.244.0.19   desktop-control-plane   <none>           <none>
+user-db-0                               1/1     Running   1 (5m4s ago)    18h   10.244.0.3    desktop-control-plane   <none>           <none>
+user-service-5dc9865d6c-5qvwj           1/1     Running   2 (5m4s ago)    18h   10.244.0.14   desktop-control-plane   <none>           <none>
+user-service-5dc9865d6c-5xlzt           1/1     Running   2 (5m4s ago)    18h   10.244.0.15   desktop-control-plane   <none>           <none>
+
+== kubectl get pods -n ingress-nginx ==
+NAME                                        READY   STATUS    RESTARTS       AGE   IP           NODE                    NOMINATED NODE   READINESS GATES
+ingress-nginx-controller-7c444fc6cf-vqcln   1/1     Running   1 (5m4s ago)   18h   10.244.0.9   desktop-control-plane   <none>           <none>

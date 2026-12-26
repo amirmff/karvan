@@ -1,0 +1,293 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "register returns 201": {
+                "name": "register returns 201",
+                "path": "::register returns 201",
+                "id": "db611690ff6d34cefdf31123c4abaa8a",
+                "passes": 30,
+                "fails": 0
+            },
+            "catalog returns 200": {
+                "name": "catalog returns 200",
+                "path": "::catalog returns 200",
+                "id": "c52c153c79a7b882f6216c456d8374cd",
+                "passes": 3580,
+                "fails": 0
+            },
+            "catalog returns products": {
+                "fails": 0,
+                "name": "catalog returns products",
+                "path": "::catalog returns products",
+                "id": "797c744ec8f54d808fc2a4b280b9c20a",
+                "passes": 3580
+            },
+            "order list returns 200": {
+                "name": "order list returns 200",
+                "path": "::order list returns 200",
+                "id": "b127a54c351e48d777e70806f2cefd2b",
+                "passes": 560,
+                "fails": 0
+            },
+            "order returns 201": {
+                "name": "order returns 201",
+                "path": "::order returns 201",
+                "id": "72b3e7fae59c7359fd036d505d69c43d",
+                "passes": 1626,
+                "fails": 1
+            },
+            "order is paid": {
+                "name": "order is paid",
+                "path": "::order is paid",
+                "id": "a5b41fa34fb12253f1d225ddeee64625",
+                "passes": 1626,
+                "fails": 1
+            }
+        }
+    },
+    "metrics": {
+        "http_req_waiting": {
+            "min": 1.0378,
+            "med": 4.1535,
+            "p(90)": 509.6899999999999,
+            "p(95)": 712.2126299999996,
+            "p(99)": 1007.0572259999998,
+            "max": 1382.5557,
+            "avg": 117.54488968787702
+        },
+        "data_sent": {
+            "count": 2110710,
+            "rate": 16851.353617427223
+        },
+        "iteration_duration": {
+            "avg": 560.2939142535097,
+            "min": 162.5553,
+            "med": 510.8773,
+            "p(90)": 938.46202,
+            "p(95)": 1185.6341,
+            "p(99)": 1508.484494,
+            "max": 1941.7267
+        },
+        "browse_duration": {
+            "avg": 4.923896815642452,
+            "min": 1.5973,
+            "med": 3.6685499999999998,
+            "p(90)": 4.58814,
+            "p(95)": 5.6231199999999895,
+            "p(99)": 48.23811200000002,
+            "max": 73.8544,
+            "thresholds": {
+                "p(95)<400": false
+            }
+        },
+        "order_duration": {
+            "avg": 346.1219623847569,
+            "min": 18.7688,
+            "med": 216.3626,
+            "p(90)": 822.7429000000001,
+            "p(95)": 948.7217299999995,
+            "p(99)": 1182.414798,
+            "max": 1382.5557,
+            "thresholds": {
+                "p(95)<1500": false
+            }
+        },
+        "orders_created": {
+            "rate": 12.981556434534665,
+            "count": 1626
+        },
+        "order_success": {
+            "passes": 1626,
+            "fails": 1,
+            "thresholds": {
+                "rate>0.98": false
+            },
+            "value": 0.9993853718500307
+        },
+        "http_req_failed": {
+            "passes": 1,
+            "fails": 5798,
+            "thresholds": {
+                "rate<0.02": false
+            },
+            "value": 0.0001724435247456458
+        },
+        "vus_max": {
+            "value": 30,
+            "min": 30,
+            "max": 30
+        },
+        "http_req_duration{expected_response:true}": {
+            "med": 4.16555,
+            "p(90)": 509.7347000000001,
+            "p(95)": 712.2443449999997,
+            "p(99)": 1007.0625389999999,
+            "max": 1382.5557,
+            "avg": 117.58735013797849,
+            "min": 1.0378
+        },
+        "checks": {
+            "passes": 11002,
+            "fails": 2,
+            "thresholds": {
+                "rate>0.99": false
+            },
+            "value": 0.999818247909851
+        },
+        "http_req_tls_handshaking": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0
+        },
+        "iterations": {
+            "count": 5767,
+            "rate": 46.04221153626163
+        },
+        "http_req_blocked": {
+            "avg": 0.0036180893257458185,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 10.6831
+        },
+        "http_req_connecting": {
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 1.0067,
+            "avg": 0.0015772374547335748,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0
+        },
+        "http_req_receiving": {
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0.5380239999999995,
+            "max": 1.7526,
+            "avg": 0.025772805656147597
+        },
+        "data_received": {
+            "count": 19611704,
+            "rate": 156574.68773271173
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 30
+        },
+        "http_reqs": {
+            "rate": 46.297691121689134,
+            "count": 5799
+        },
+        "http_req_duration": {
+            "med": 4.1659,
+            "p(90)": 509.6899999999999,
+            "p(95)": 712.2126299999996,
+            "p(99)": 1007.0572259999998,
+            "max": 1382.5557,
+            "avg": 117.5711011553715,
+            "min": 1.0378,
+            "thresholds": {
+                "p(99)<2000": false,
+                "p(95)<800": false
+            }
+        },
+        "account_duration": {
+            "p(90)": 419.87598000000014,
+            "p(95)": 536.9248349999999,
+            "p(99)": 615.6317499999997,
+            "max": 774.7481,
+            "avg": 157.1052014285715,
+            "min": 4.5482,
+            "med": 83.516,
+            "thresholds": {
+                "p(95)<750": false
+            }
+        },
+        "http_req_sending": {
+            "avg": 0.0004386618382479738,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0.5143
+        }
+    },
+    "setup_data": {
+        "products": [
+            {
+                "id": "prd_linen_mat",
+                "name": "Washed Linen Desk Mat",
+                "price_cents": 3900
+            },
+            {
+                "id": "prd_walnut_stand",
+                "name": "Walnut Laptop Stand",
+                "price_cents": 8900
+            },
+            {
+                "id": "prd_arc_lamp",
+                "name": "Arc Desk Lamp",
+                "price_cents": 12900
+            },
+            {
+                "id": "prd_mech_keyboard",
+                "name": "Compact Mechanical Keyboard",
+                "price_cents": 15900
+            },
+            {
+                "id": "prd_field_notes",
+                "name": "Field Notes Pocket Notebook",
+                "price_cents": 2400
+            },
+            {
+                "id": "prd_espresso_cups",
+                "name": "Espresso Cup Pair",
+                "price_cents": 2800
+            },
+            {
+                "id": "prd_cable_tray",
+                "name": "Under-Desk Cable Tray",
+                "price_cents": 4500
+            },
+            {
+                "price_cents": 3200,
+                "id": "prd_canvas_tote",
+                "name": "Heavy Canvas Tote"
+            },
+            {
+                "name": "Brass Fountain Pen",
+                "price_cents": 7400,
+                "id": "prd_fountain_pen"
+            },
+            {
+                "id": "prd_wool_throw",
+                "name": "Lambswool Throw",
+                "price_cents": 9600
+            },
+            {
+                "id": "prd_planter",
+                "name": "Stoneware Planter",
+                "price_cents": 3600
+            },
+            {
+                "id": "prd_tumbler",
+                "name": "Insulated Tumbler",
+                "price_cents": 4100
+            }
+        ]
+    }
+}

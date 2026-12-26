@@ -1,0 +1,209 @@
+﻿{
+    "status":  "success",
+    "data":  {
+                 "activeTargets":  [
+                                       {
+                                           "discoveredLabels":  {
+                                                                    "__address__":  "10.244.0.21:8005",
+                                                                    "__meta_dns_name":  "notification-service-pods.karvan.svc.cluster.local",
+                                                                    "__metrics_path__":  "/metrics",
+                                                                    "__scheme__":  "http",
+                                                                    "__scrape_interval__":  "5s",
+                                                                    "__scrape_timeout__":  "3s",
+                                                                    "job":  "notification-service"
+                                                                },
+                                           "labels":  {
+                                                          "instance":  "10.244.0.21:8005",
+                                                          "job":  "notification-service"
+                                                      },
+                                           "scrapePool":  "notification-service",
+                                           "scrapeUrl":  "http://10.244.0.21:8005/metrics",
+                                           "globalUrl":  "http://10.244.0.21:8005/metrics",
+                                           "lastError":  "",
+                                           "lastScrape":  "2026-12-26T23:23:52.861111301Z",
+                                           "lastScrapeDuration":  0.002256561,
+                                           "health":  "up",
+                                           "scrapeInterval":  "5s",
+                                           "scrapeTimeout":  "3s"
+                                       },
+                                       {
+                                           "discoveredLabels":  {
+                                                                    "__address__":  "10.244.0.6:8003",
+                                                                    "__meta_dns_name":  "order-service-pods.karvan.svc.cluster.local",
+                                                                    "__metrics_path__":  "/metrics",
+                                                                    "__scheme__":  "http",
+                                                                    "__scrape_interval__":  "5s",
+                                                                    "__scrape_timeout__":  "3s",
+                                                                    "job":  "order-service"
+                                                                },
+                                           "labels":  {
+                                                          "instance":  "10.244.0.6:8003",
+                                                          "job":  "order-service"
+                                                      },
+                                           "scrapePool":  "order-service",
+                                           "scrapeUrl":  "http://10.244.0.6:8003/metrics",
+                                           "globalUrl":  "http://10.244.0.6:8003/metrics",
+                                           "lastError":  "",
+                                           "lastScrape":  "2026-12-26T23:23:48.277484387Z",
+                                           "lastScrapeDuration":  0.002172981,
+                                           "health":  "up",
+                                           "scrapeInterval":  "5s",
+                                           "scrapeTimeout":  "3s"
+                                       },
+                                       {
+                                           "discoveredLabels":  {
+                                                                    "__address__":  "10.244.0.12:8004",
+                                                                    "__meta_dns_name":  "payment-service-pods.karvan.svc.cluster.local",
+                                                                    "__metrics_path__":  "/metrics",
+                                                                    "__scheme__":  "http",
+                                                                    "__scrape_interval__":  "5s",
+                                                                    "__scrape_timeout__":  "3s",
+                                                                    "job":  "payment-service"
+                                                                },
+                                           "labels":  {
+                                                          "instance":  "10.244.0.12:8004",
+                                                          "job":  "payment-service"
+                                                      },
+                                           "scrapePool":  "payment-service",
+                                           "scrapeUrl":  "http://10.244.0.12:8004/metrics",
+                                           "globalUrl":  "http://10.244.0.12:8004/metrics",
+                                           "lastError":  "",
+                                           "lastScrape":  "2026-12-26T23:23:48.633248442Z",
+                                           "lastScrapeDuration":  0.001205752,
+                                           "health":  "up",
+                                           "scrapeInterval":  "5s",
+                                           "scrapeTimeout":  "3s"
+                                       },
+                                       {
+                                           "discoveredLabels":  {
+                                                                    "__address__":  "10.244.0.16:8004",
+                                                                    "__meta_dns_name":  "payment-service-pods.karvan.svc.cluster.local",
+                                                                    "__metrics_path__":  "/metrics",
+                                                                    "__scheme__":  "http",
+                                                                    "__scrape_interval__":  "5s",
+                                                                    "__scrape_timeout__":  "3s",
+                                                                    "job":  "payment-service"
+                                                                },
+                                           "labels":  {
+                                                          "instance":  "10.244.0.16:8004",
+                                                          "job":  "payment-service"
+                                                      },
+                                           "scrapePool":  "payment-service",
+                                           "scrapeUrl":  "http://10.244.0.16:8004/metrics",
+                                           "globalUrl":  "http://10.244.0.16:8004/metrics",
+                                           "lastError":  "",
+                                           "lastScrape":  "2026-12-26T23:23:52.08575684Z",
+                                           "lastScrapeDuration":  0.001584797,
+                                           "health":  "up",
+                                           "scrapeInterval":  "5s",
+                                           "scrapeTimeout":  "3s"
+                                       },
+                                       {
+                                           "discoveredLabels":  {
+                                                                    "__address__":  "10.244.0.17:8002",
+                                                                    "__meta_dns_name":  "product-service-pods.karvan.svc.cluster.local",
+                                                                    "__metrics_path__":  "/metrics",
+                                                                    "__scheme__":  "http",
+                                                                    "__scrape_interval__":  "5s",
+                                                                    "__scrape_timeout__":  "3s",
+                                                                    "job":  "product-service"
+                                                                },
+                                           "labels":  {
+                                                          "instance":  "10.244.0.17:8002",
+                                                          "job":  "product-service"
+                                                      },
+                                           "scrapePool":  "product-service",
+                                           "scrapeUrl":  "http://10.244.0.17:8002/metrics",
+                                           "globalUrl":  "http://10.244.0.17:8002/metrics",
+                                           "lastError":  "",
+                                           "lastScrape":  "2026-12-26T23:23:49.432773165Z",
+                                           "lastScrapeDuration":  0.001554087,
+                                           "health":  "up",
+                                           "scrapeInterval":  "5s",
+                                           "scrapeTimeout":  "3s"
+                                       },
+                                       {
+                                           "discoveredLabels":  {
+                                                                    "__address__":  "10.244.0.11:8002",
+                                                                    "__meta_dns_name":  "product-service-pods.karvan.svc.cluster.local",
+                                                                    "__metrics_path__":  "/metrics",
+                                                                    "__scheme__":  "http",
+                                                                    "__scrape_interval__":  "5s",
+                                                                    "__scrape_timeout__":  "3s",
+                                                                    "job":  "product-service"
+                                                                },
+                                           "labels":  {
+                                                          "instance":  "10.244.0.11:8002",
+                                                          "job":  "product-service"
+                                                      },
+                                           "scrapePool":  "product-service",
+                                           "scrapeUrl":  "http://10.244.0.11:8002/metrics",
+                                           "globalUrl":  "http://10.244.0.11:8002/metrics",
+                                           "lastError":  "",
+                                           "lastScrape":  "2026-12-26T23:23:48.340813049Z",
+                                           "lastScrapeDuration":  0.002344364,
+                                           "health":  "up",
+                                           "scrapeInterval":  "5s",
+                                           "scrapeTimeout":  "3s"
+                                       },
+                                       {
+                                           "discoveredLabels":  {
+                                                                    "__address__":  "10.244.0.15:8001",
+                                                                    "__meta_dns_name":  "user-service-pods.karvan.svc.cluster.local",
+                                                                    "__metrics_path__":  "/metrics",
+                                                                    "__scheme__":  "http",
+                                                                    "__scrape_interval__":  "5s",
+                                                                    "__scrape_timeout__":  "3s",
+                                                                    "job":  "user-service"
+                                                                },
+                                           "labels":  {
+                                                          "instance":  "10.244.0.15:8001",
+                                                          "job":  "user-service"
+                                                      },
+                                           "scrapePool":  "user-service",
+                                           "scrapeUrl":  "http://10.244.0.15:8001/metrics",
+                                           "globalUrl":  "http://10.244.0.15:8001/metrics",
+                                           "lastError":  "",
+                                           "lastScrape":  "2026-12-26T23:23:49.558515531Z",
+                                           "lastScrapeDuration":  0.001637759,
+                                           "health":  "up",
+                                           "scrapeInterval":  "5s",
+                                           "scrapeTimeout":  "3s"
+                                       },
+                                       {
+                                           "discoveredLabels":  {
+                                                                    "__address__":  "10.244.0.14:8001",
+                                                                    "__meta_dns_name":  "user-service-pods.karvan.svc.cluster.local",
+                                                                    "__metrics_path__":  "/metrics",
+                                                                    "__scheme__":  "http",
+                                                                    "__scrape_interval__":  "5s",
+                                                                    "__scrape_timeout__":  "3s",
+                                                                    "job":  "user-service"
+                                                                },
+                                           "labels":  {
+                                                          "instance":  "10.244.0.14:8001",
+                                                          "job":  "user-service"
+                                                      },
+                                           "scrapePool":  "user-service",
+                                           "scrapeUrl":  "http://10.244.0.14:8001/metrics",
+                                           "globalUrl":  "http://10.244.0.14:8001/metrics",
+                                           "lastError":  "",
+                                           "lastScrape":  "2026-12-26T23:23:50.130764559Z",
+                                           "lastScrapeDuration":  0.000985942,
+                                           "health":  "up",
+                                           "scrapeInterval":  "5s",
+                                           "scrapeTimeout":  "3s"
+                                       }
+                                   ],
+                 "droppedTargets":  [
+
+                                    ],
+                 "droppedTargetCounts":  {
+                                             "notification-service":  0,
+                                             "order-service":  0,
+                                             "payment-service":  0,
+                                             "product-service":  0,
+                                             "user-service":  0
+                                         }
+             }
+}
