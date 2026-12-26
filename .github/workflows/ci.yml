@@ -1,0 +1,367 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHON_VERSION: "3.12"
+  INGRESS_NGINX_VERSION: controller-v1.15.1
+  KIND_VERSION: v0.33.0
+  KIND_CLUSTER: karvan
+  KUSTOMIZE_VERSION: v5.8.3
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+
+      - name: Run unit tests
+        run: python -m pytest -m "not integration"
+
+  compose-integration:
+    name: Compose integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+
+      - name: Prepare local demo environment
+        run: cp .env.example .env
+
+      - name: Build and start the Compose stack
+        run: docker compose up -d --build --wait --wait-timeout 900
+
+      - name: Wait for the gateway
+        run: |
+          for _ in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/health >/dev/null 2>&1; then
+              echo "Gateway is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Gateway did not become healthy within 120s" >&2
+          exit 1
+
+      - name: Run integration tests
+        run: python -m pytest tests/integration -m integration -q
+
+      - name: Run smoke test
+        run: python scripts/smoke_test.py --base-url http://localhost:8080
+
+      - name: Collect Compose logs
+        if: failure()
+        run: docker compose logs --no-color --timestamps > compose-logs.txt 2>&1 || true
+
+      - name: Upload Compose logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: compose-logs
+          path: compose-logs.txt
+          if-no-files-found: ignore
+
+      - name: Stop the Compose stack
+        if: always()
+        run: docker compose down -v --remove-orphans
+
+  build-and-push:
+    name: Build ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: [test, compose-integration]
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: user-service
+            dockerfile: services/user-service/Dockerfile
+          - service: product-service
+            dockerfile: services/product-service/Dockerfile
+          - service: order-service
+            dockerfile: services/order-service/Dockerfile
+          - service: payment-service
+            dockerfile: services/payment-service/Dockerfile
+          - service: notification-service
+            dockerfile: services/notification-service/Dockerfile
+          - service: gateway
+            dockerfile: gateway/Dockerfile
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve the image namespace
+        id: image
+        run: echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.service }}
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ghcr.io/${{ steps.image.outputs.owner }}/karvan-${{ matrix.service }}:${{ github.sha }}
+            ghcr.io/${{ steps.image.outputs.owner }}/karvan-${{ matrix.service }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  k8s-smoke:
+    name: Kubernetes smoke test (kind)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    needs: test
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+
+      - name: Create the kind cluster
+        uses: helm/kind-action@v1.15.2
+        with:
+          version: ${{ env.KIND_VERSION }}
+          cluster_name: ${{ env.KIND_CLUSTER }}
+          wait: 180s
+
+      - name: Install ingress-nginx
+        run: |
+          kubectl apply -f "https://raw.githubusercontent.com/kubernetes/ingress-nginx/${INGRESS_NGINX_VERSION}/deploy/static/provider/cloud/deploy.yaml"
+          kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=300s
+
+      - name: Build the images
+        run: |
+          for service in user-service product-service order-service payment-service notification-service gateway; do
+            if [ "${service}" = "gateway" ]; then
+              dockerfile="gateway/Dockerfile"
+            else
+              dockerfile="services/${service}/Dockerfile"
+            fi
+            docker build -t "karvan/${service}:1.0.0" -f "${dockerfile}" .
+          done
+
+      - name: Load the images into kind
+        run: |
+          for service in user-service product-service order-service payment-service notification-service gateway; do
+            kind load docker-image "karvan/${service}:1.0.0" --name "${KIND_CLUSTER}"
+          done
+
+      - name: Deploy the stack
+        run: SKIP_BUILD=1 bash scripts/k8s-deploy.sh
+        env:
+          STATE_TIMEOUT: 600s
+          APP_TIMEOUT: 300s
+
+      - name: Port-forward the ingress
+        run: |
+          kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8080:80 > port-forward.log 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS -H 'Host: karvan.local' http://127.0.0.1:8080/health >/dev/null 2>&1; then
+              echo "Ingress is answering on port 8080"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Ingress did not answer within 60s" >&2
+          cat port-forward.log >&2 || true
+          exit 1
+
+      - name: Run the smoke test
+        run: python scripts/smoke_test.py --base-url http://localhost:8080
+
+      - name: Collect diagnostics
+        if: failure()
+        run: |
+          {
+            echo "== pods =="
+            kubectl -n karvan get pods -o wide
+            echo "== services, ingress, pvc =="
+            kubectl -n karvan get services,ingress,pvc
+            echo "== events =="
+            kubectl -n karvan get events --sort-by=.lastTimestamp
+            echo "== describe pods =="
+            kubectl -n karvan describe pods
+            echo "== logs =="
+            kubectl -n karvan logs -l app.kubernetes.io/part-of=karvan --all-containers --prefix --tail=150 --max-log-requests=30 || true
+            echo "== ingress-nginx =="
+            kubectl -n ingress-nginx get pods -o wide
+            echo "== port-forward log =="
+            cat port-forward.log || true
+          } > k8s-diagnostics.txt 2>&1 || true
+
+      - name: Upload diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: k8s-diagnostics
+          path: k8s-diagnostics.txt
+          if-no-files-found: ignore
+
+  deploy-remote:
+    name: Deploy to remote cluster (optional)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: [test, build-and-push]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    env:
+      KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check for kubeconfig
+        id: check
+        run: |
+          if [ -z "${KUBE_CONFIG}" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Remote deployment skipped::KUBE_CONFIG is not configured for this repository."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Write kubeconfig
+        if: steps.check.outputs.configured == 'true'
+        run: |
+          kubeconfig="${RUNNER_TEMP}/kubeconfig"
+          umask 077
+          case "${KUBE_CONFIG}" in
+            *apiVersion:*) printf '%s\n' "${KUBE_CONFIG}" > "${kubeconfig}" ;;
+            *) printf '%s' "${KUBE_CONFIG}" | base64 --decode > "${kubeconfig}" ;;
+          esac
+          echo "KUBECONFIG=${kubeconfig}" >> "${GITHUB_ENV}"
+          kubectl version --client
+          kubectl cluster-info >/dev/null
+          echo "Connected to the target cluster"
+
+      - name: Install kustomize
+        if: steps.check.outputs.configured == 'true'
+        run: |
+          curl -fsSL -o "${RUNNER_TEMP}/kustomize.tar.gz" \
+            "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+          tar -xzf "${RUNNER_TEMP}/kustomize.tar.gz" -C "${RUNNER_TEMP}" kustomize
+          sudo install -m 0755 "${RUNNER_TEMP}/kustomize" /usr/local/bin/kustomize
+          kustomize version
+
+      - name: Render the overlay with GHCR image tags
+        if: steps.check.outputs.configured == 'true'
+        run: |
+          overlay="${RUNNER_TEMP}/k8s-overlay"
+          rm -rf "${overlay}"
+          cp -R infra/k8s "${overlay}"
+          cd "${overlay}"
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          for service in user-service product-service order-service payment-service notification-service gateway; do
+            kustomize edit set image "karvan/${service}=ghcr.io/${owner}/karvan-${service}:${GITHUB_SHA}"
+          done
+          kubectl kustomize "${overlay}" > "${RUNNER_TEMP}/karvan-rendered.yaml"
+          grep -E 'image: ghcr.io/' "${RUNNER_TEMP}/karvan-rendered.yaml"
+
+      - name: Apply manifests and wait for rollout
+        if: steps.check.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          kubectl apply -f infra/k8s/namespace.yaml
+          kubectl -n karvan create secret docker-registry ghcr-pull \
+            --docker-server=ghcr.io \
+            --docker-username="${GITHUB_ACTOR}" \
+            --docker-password="${GH_TOKEN}" \
+            --dry-run=client -o yaml | kubectl apply -f -
+          kubectl -n karvan patch serviceaccount default --type=merge \
+            -p '{"imagePullSecrets":[{"name":"ghcr-pull"}]}'
+          kubectl apply -k "${RUNNER_TEMP}/k8s-overlay"
+          for workload in statefulset/user-db statefulset/order-db statefulset/payment-db statefulset/notification-db statefulset/product-db statefulset/rabbitmq; do
+            kubectl -n karvan rollout status "${workload}" --timeout=600s
+          done
+          for workload in deployment/user-service deployment/product-service deployment/order-service deployment/payment-service deployment/notification-service deployment/gateway; do
+            kubectl -n karvan rollout status "${workload}" --timeout=300s
+          done
+          for workload in deployment/prometheus deployment/alertmanager deployment/grafana; do
+            kubectl -n karvan rollout status "${workload}" --timeout=300s
+          done
+          kubectl -n karvan get pods -o wide
+
+      - name: Collect diagnostics
+        if: failure() && steps.check.outputs.configured == 'true'
+        run: |
+          {
+            echo "== pods =="
+            kubectl -n karvan get pods -o wide
+            echo "== events =="
+            kubectl -n karvan get events --sort-by=.lastTimestamp | tail -n 60
+            echo "== describe pods =="
+            kubectl -n karvan describe pods
+            echo "== logs =="
+            kubectl -n karvan logs -l app.kubernetes.io/part-of=karvan --all-containers --prefix --tail=150 --max-log-requests=30 || true
+          } > remote-deploy-diagnostics.txt 2>&1 || true
+
+      - name: Upload diagnostics
+        if: failure() && steps.check.outputs.configured == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: remote-deploy-diagnostics
+          path: remote-deploy-diagnostics.txt
+          if-no-files-found: ignore
