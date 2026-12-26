@@ -11,7 +11,7 @@ Karvan was built for the Practical Assignment on microservice architecture. The 
 | Services | 5 FastAPI applications, Python 3.12 |
 | Data | PostgreSQL 16 × 4, MongoDB 7, RabbitMQ 3.13 |
 | Edge | NGINX gateway, Kubernetes Ingress |
-| API | 22 REST endpoints, OpenAPI at `/docs` on every service |
+| API | 23 REST endpoints, OpenAPI at `/docs` on every service |
 | Tests | 310 unit tests, 8 integration tests, smoke test, k6 load test |
 | Operations | Docker Compose, Kubernetes (Kustomize), GitHub Actions, Prometheus, Grafana, Alertmanager, Mailpit |
 | Walkthrough | 2 min 13 s narrated video, [docs/demo/Karvan_Demo.mp4](docs/demo/Karvan_Demo.mp4) |
@@ -152,7 +152,7 @@ docs/                     report, design, API reference, diagrams, screenshots
 | --- | --- |
 | [Final Report](docs/pdf/Karvan_Final_Report.pdf) | What was built, how it was tested, results, challenges and limits (8 pages, 1,802 words) |
 | [System Design](docs/pdf/Karvan_System_Design.pdf) | Architecture, data model, checkout flow, service contracts, security, deployment, CI/CD and trade-offs |
-| [API Documentation](docs/pdf/Karvan_API_Documentation.pdf) | Reference for all 22 endpoints, generated from the services' OpenAPI documents |
+| [API Documentation](docs/pdf/Karvan_API_Documentation.pdf) | Reference for all 23 endpoints, generated from the services' OpenAPI documents |
 | [Project Walkthrough](docs/demo/Karvan_Demo.mp4) | 2 min 13 s narrated walkthrough of the architecture, tests, load run and monitoring evidence; rebuild notes in [`docs/demo/README.md`](docs/demo/README.md) |
 | [`docs/design.md`](docs/design.md), [`docs/report.md`](docs/report.md) | Markdown sources for the two main documents |
 | [`docs/diagrams/README.md`](docs/diagrams/README.md) | Diagram sources and export instructions |

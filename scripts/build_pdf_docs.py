@@ -27,7 +27,7 @@ def build_report() -> None:
         kicker="Practical assignment · microservice architecture",
         title="Karvan: a<br>microservice<br>e-commerce platform",
         subtitle="Final report: design choices, implementation, testing and deployment of a five-service shop.",
-        note_lines=["22 REST endpoints · 5 services", "310 unit tests · 8 integration tests", "One local Kubernetes cluster"],
+        note_lines=["23 REST endpoints · 5 services", "310 unit tests · 8 integration tests", "One local Kubernetes cluster"],
     )
     body = markdown_body(md, title="Karvan — Final Report")
     cover_path = SRC / "report-cover.html"

@@ -533,7 +533,7 @@ def main() -> None:
     <div>Version<b>1.0.0</b></div>
     <div>Interface<b>REST / JSON over HTTP</b></div>
     <div>Source<b>OpenAPI captured from the running services</b></div>
-    <div>Operations documented<b>22 business endpoints</b></div>
+<div>Operations documented<b>__OP_COUNT__ business endpoints</b></div>
   </div>
 </div>
 
@@ -542,6 +542,7 @@ def main() -> None:
 <p>In local Docker Compose the gateway answers on <code>http://localhost:8080</code>. In Kubernetes the ingress controller matches the host <code>karvan.local</code> and forwards to the same gateway, so requests need that Host header (or a hosts-file entry) when using a port-forward.</p>
 """
     )
+    sections[0] = sections[0].replace("__OP_COUNT__", str(len(all_ops)))
     base_rows = "\n".join(
         f"<tr><td><b>{esc(service['title'])}</b></td><td>{service['prefix']}</td>"
         f"<td><code>http://localhost:{service['port']}</code></td><td>{service['db']}</td>"
@@ -627,7 +628,8 @@ def main() -> None:
     # Endpoint index, quick start, service sections and appendix are appended below.
     sections.append('<h2 class="chapter">5. Endpoint index</h2>')
     sections.append(
-        '<p>All 22 business operations, in the order they are documented. “Signed-in” means any valid bearer token; ownership and role restrictions are stated per operation.</p>'
+        f'<p>All {len(all_ops)} business operations, in the order they are documented. '
+        '“Signed-in” means any valid bearer token; ownership and role restrictions are stated per operation.</p>'
     )
     sections.append(endpoint_index_rows(all_ops))
 
@@ -710,7 +712,7 @@ curl -s "$BASE/api/notifications?order_id=$ORDER_ID" \
         kicker="API reference · version 1.0.0",
         title="Karvan<br>service APIs",
         subtitle="Endpoints, payloads and authentication for the five services behind the storefront.",
-        note_lines=["REST over HTTP/JSON", "22 business endpoints · 5 services", "OpenAPI 3.1"],
+        note_lines=["REST over HTTP/JSON", f"{len(all_ops)} business endpoints · 5 services", "OpenAPI 3.1"],
     )
     cover_path = SRC / "api-cover.html"
     body_path = SRC / "api-body.html"
