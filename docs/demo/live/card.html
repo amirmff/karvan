@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280, initial-scale=1">
+<title>Karvan — live capture card</title>
+<style>
+  :root {
+    --paper: #f8f5ef; --ink: #1f2a30; --ink2: #3f4d54; --muted: #6c7a7f;
+    --line: #dcd5c8; --teal: #1e6b66; --teal-soft: #dfede8;
+    --amber: #c78a2e; --amber-soft: #f6e8cd;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1280px; height: 720px; overflow: hidden; background: var(--paper); }
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  #stage {
+    position: relative; width: 1280px; height: 720px; overflow: hidden;
+    background:
+      radial-gradient(820px 470px at 92% -4%, rgba(216, 154, 62, 0.13), transparent 68%),
+      radial-gradient(800px 560px at -3% 104%, rgba(30, 107, 102, 0.09), transparent 66%),
+      var(--paper);
+  }
+  #grid {
+    position: absolute; inset: 0;
+    background-image: radial-gradient(circle at 1px 1px, rgba(31, 42, 48, 0.10) 1px, transparent 1.4px);
+    background-size: 27px 27px; opacity: 0.55;
+    -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,.85), rgba(0,0,0,.35));
+            mask-image: linear-gradient(180deg, rgba(0,0,0,.85), rgba(0,0,0,.35));
+  }
+  #topbar {
+    position: absolute; left: 64px; right: 64px; top: 27px; z-index: 5;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 3px rgba(30, 107, 102, 0.13); }
+  .top-right { color: var(--muted); font-weight: 600; letter-spacing: 0.16em; }
+  .top-right b { color: var(--teal); }
+  #footer {
+    position: absolute; left: 64px; right: 64px; bottom: 22px; z-index: 5;
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 11px; color: var(--muted); letter-spacing: 0.035em;
+  }
+  #footer b { color: var(--ink2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; font-size: 10px; }
+  .slide { position: absolute; inset: 0; padding: 84px 64px 54px; display: none; }
+  .slide.active { display: block; }
+
+  /* title */
+  .kicker { font-size: 11.5px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--teal); display: flex; align-items: center; gap: 10px; }
+  .kicker::before { content: ""; width: 24px; height: 1.5px; background: currentColor; }
+  .title {
+    margin: 24px 0 0; font-family: Georgia, "Times New Roman", serif; font-weight: 400;
+    font-size: 82px; line-height: 1.02; letter-spacing: -0.03em;
+  }
+  .title em { font-style: italic; color: var(--ink2); }
+  .rule { width: 78px; height: 4px; background: var(--amber); margin: 28px 0 22px 4px; }
+  .sub { font-size: 22px; line-height: 1.45; color: var(--ink2); max-width: 830px; margin: 0; }
+  .meta-row { display: flex; gap: 10px; margin-top: 34px; flex-wrap: wrap; }
+  .pill { font-size: 11px; font-weight: 600; letter-spacing: 0.01em; padding: 7px 12px; border-radius: 20px; background: var(--teal-soft); color: #164f4c; }
+  .pill.amber { background: var(--amber-soft); color: #765018; }
+  .rec { position: absolute; right: 64px; top: 129px; display: flex; align-items: center; gap: 8px; font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--teal); }
+  .rec .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 3px rgba(199, 138, 46, 0.14); }
+
+  /* end */
+  .end-title { margin: 20px 0 0; font-family: Georgia, serif; font-weight: 400; font-size: 66px; line-height: 1.04; letter-spacing: -0.028em; }
+  .end-title em { font-style: italic; color: var(--ink2); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 22px; }
+  .stat { background: #fcfaf6; border: 1px solid var(--line); border-radius: 12px; padding: 13px 18px 14px; box-shadow: 0 8px 22px rgba(31, 42, 48, 0.05); }
+  .stat-num { font-family: Georgia, serif; font-size: 44px; line-height: 1; letter-spacing: -0.02em; }
+  .stat-label { margin-top: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink2); }
+  .stat-note { margin-top: 3px; font-size: 11.5px; color: var(--muted); }
+  .end-sub { margin: 18px 0 0; font-size: 18px; line-height: 1.45; color: var(--ink2); }
+  .end-live { display: inline-flex; gap: 8px; align-items: center; margin-top: 17px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--teal); }
+  .end-live .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 3px rgba(30, 107, 102, 0.12); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="grid"></div>
+  <div id="topbar">
+    <div class="brand"><span class="brand-dot"></span>KARVAN</div>
+    <div class="top-right"><b>LIVE CAPTURE</b> &nbsp;·&nbsp; 27 DECEMBER 2026</div>
+  </div>
+
+  <section class="slide" id="title-slide">
+    <div class="rec"><span class="dot"></span>recorded live</div>
+    <div class="kicker">Kubernetes · live cluster capture</div>
+    <h1 class="title">Karvan, <em>live on Kubernetes.</em></h1>
+    <div class="rule"></div>
+    <p class="sub">A short screen recording of the running cluster: pods, ingress, Prometheus targets and Grafana &mdash; read live, not replayed from the load run.</p>
+    <div class="meta-row">
+      <span class="pill">Docker Desktop Kubernetes</span>
+      <span class="pill">ingress-nginx v1.15.1</span>
+      <span class="pill amber">19 Karvan pods + 1 ingress pod</span>
+      <span class="pill amber">8 / 8 scrape targets up</span>
+    </div>
+  </section>
+
+  <section class="slide" id="end-slide">
+    <div class="kicker">Live check complete</div>
+    <h1 class="end-title">Pods Running.<br><em>Gateway answering.</em></h1>
+    <div class="stats">
+      <div class="stat"><div class="stat-num" id="stat-pods">&mdash;</div><div class="stat-label">pods Running</div><div class="stat-note" id="stat-pods-note">Karvan + ingress-nginx</div></div>
+      <div class="stat"><div class="stat-num" id="stat-targets">&mdash;</div><div class="stat-label">Prometheus targets up</div><div class="stat-note" id="stat-targets-note">five service jobs</div></div>
+      <div class="stat"><div class="stat-num" id="stat-products">&mdash;</div><div class="stat-label">products in MongoDB</div><div class="stat-note">served through the ingress</div></div>
+    </div>
+    <p class="end-sub">A live checkout burst moved the dashboard while this was recording: request rate, paid orders and outbox activity all update from the same Prometheus.</p>
+    <div class="end-live"><span class="dot"></span>Every value above was read from the running cluster for this clip</div>
+  </section>
+
+  <div id="footer">
+    <span><b>Karvan</b> &nbsp;·&nbsp; live on Docker Desktop Kubernetes &nbsp;·&nbsp; 27 December 2026</span>
+    <span>github.com/amirmff/karvan &nbsp;·&nbsp; no data was replayed from earlier runs</span>
+  </div>
+</div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const slide = params.get("slide") || "title";
+  document.getElementById(slide + "-slide").classList.add("active");
+  if (slide === "end") {
+    fetch("/api/live", { cache: "no-store" }).then((r) => r.json()).then((data) => {
+      const pods = (data.pods || []).length + (data.ingress_pods || []).length;
+      const tg = data.targets || {};
+      const products = (data.products || {}).total;
+      document.getElementById("stat-pods").textContent = String(pods);
+      document.getElementById("stat-pods-note").textContent = (data.pods || []).length + " Karvan + " + (data.ingress_pods || []).length + " ingress-nginx";
+      document.getElementById("stat-targets").textContent = (tg.up ?? "?") + " / " + (tg.active ?? "?");
+      document.getElementById("stat-targets-note").textContent = (tg.jobs ?? "?") + " service jobs";
+      document.getElementById("stat-products").textContent = products ?? "?";
+      window.__ready = true;
+    }).catch(() => { window.__ready = true; });
+  } else {
+    window.__ready = true;
+  }
+</script>
+</body>
+</html>

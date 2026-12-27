@@ -38,8 +38,8 @@ Total duration is 133.0 s at 24 fps.
 7. **Runtimes**
    The same contracts run on two runtimes. Compose starts sixteen containers for local
    development. Kubernetes adds probes, rolling updates and replicas, from a Kustomize build
-   of 47 objects. A GitHub Actions workflow is ready, but this copy has not run on hosted
-   runners.
+   of 47 objects. On GitHub Actions, unit tests, Compose integration, six image builds and
+   the kind smoke all passed.
 
 8. **Deliverables**
    That's Karvan: five services, one checkout, tested end to end. The final report, system

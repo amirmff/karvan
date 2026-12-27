@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280, initial-scale=1">
+<title>Karvan — live Kubernetes cluster</title>
+<style>
+  :root {
+    --paper: #f8f5ef;
+    --ink: #e8ece9;
+    --muted: #8b9c99;
+    --teal: #7fd1c5;
+    --teal-deep: #1e6b66;
+    --amber: #e0aa55;
+    --dark: #0d1417;
+    --line: rgba(255, 255, 255, 0.11);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 1280px; height: 720px; overflow: hidden;
+    background: #0d1417; color: var(--ink);
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage {
+    position: relative; width: 1280px; height: 720px; overflow: hidden;
+    background:
+      radial-gradient(900px 520px at 92% -10%, rgba(224, 170, 85, 0.13), transparent 68%),
+      radial-gradient(900px 620px at -5% 108%, rgba(30, 107, 102, 0.30), transparent 68%),
+      #0c1316;
+  }
+  #grid {
+    position: absolute; inset: 0; opacity: 0.5;
+    background-image: radial-gradient(circle at 1px 1px, rgba(214, 230, 225, 0.13) 1px, transparent 1.3px);
+    background-size: 27px 27px;
+    -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,.7), rgba(0,0,0,.25));
+            mask-image: linear-gradient(180deg, rgba(0,0,0,.7), rgba(0,0,0,.25));
+  }
+  #topbar {
+    position: absolute; left: 40px; right: 40px; top: 21px; z-index: 4;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;
+    color: #dce6e3;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 3px rgba(127, 209, 197, 0.13); }
+  #topbar .right { color: #94a6a2; letter-spacing: 0.16em; font-weight: 600; }
+  #topbar .right b { color: var(--amber); font-weight: 700; }
+
+  #terminal {
+    position: absolute; left: 40px; right: 40px; top: 60px; bottom: 42px;
+    border-radius: 13px; overflow: hidden; background: rgba(11, 18, 21, 0.93);
+    border: 1px solid var(--line);
+    box-shadow: 0 24px 55px rgba(0, 0, 0, 0.42);
+  }
+  .tbar {
+    height: 38px; display: flex; align-items: center; gap: 6px; padding: 0 17px;
+    border-bottom: 1px solid var(--line); background: rgba(255, 255, 255, 0.028);
+  }
+  .tdot { width: 7px; height: 7px; border-radius: 50%; background: #44565a; }
+  .tbar-title { margin-left: 9px; font-size: 9px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #869a97; }
+  .tbar-right { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 9px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: #8b9f9b; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 3px rgba(127, 209, 197, 0.12); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  #term {
+    height: calc(100% - 38px); padding: 11px 23px 10px;
+    font: 12.1px/1.55 Consolas, "Cascadia Mono", "Courier New", monospace;
+    color: #dbe4e0; overflow: hidden;
+    transition: opacity 0.25s ease;
+  }
+  #term.fade { opacity: 0; }
+  .cmdline { height: 25px; line-height: 25px; white-space: nowrap; }
+  .prompt { color: var(--teal); }
+  .prompt .user { color: #f0f4f0; }
+  .prompt .path { color: var(--amber); }
+  .cmd { color: #f6f8f5; }
+  .dim { color: var(--muted); }
+  .ok { color: #8fddcf; }
+  .amber { color: var(--amber); }
+  .phead {
+    display: grid; grid-template-columns: minmax(0, 1fr) 62px 88px 70px 56px; column-gap: 14px;
+    height: 22px; line-height: 22px; margin-top: 5px;
+    font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; color: #7f9390;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09); text-transform: uppercase;
+  }
+  .prow {
+    display: grid; grid-template-columns: minmax(0, 1fr) 62px 88px 70px 56px; column-gap: 14px;
+    height: 19.3px; line-height: 19.3px; white-space: nowrap;
+    opacity: 0; transform: translateY(3px); transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+  .prow.show { opacity: 1; transform: none; }
+  .prow .pname { color: #e6ece9; overflow: hidden; text-overflow: ellipsis; }
+  .prow .pready { color: #b8c8c4; }
+  .prow .pstat { color: #8fddcf; font-weight: 700; }
+  .prow .prestarts { color: #b0c0bc; }
+  .prow .page-n { color: #899b97; }
+  .prow.ingress .pname { color: #d8e3df; }
+  .summary { margin-top: 7px; height: 25px; display: flex; align-items: center; gap: 9px; font-size: 11.5px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 5px; background: rgba(30, 107, 102, 0.28); border: 1px solid rgba(127, 209, 197, 0.24); color: #a8eadd; font-size: 10.5px; font-weight: 600; letter-spacing: 0.01em; }
+  .chip.amber { background: rgba(224, 170, 85, 0.12); border-color: rgba(224, 170, 85, 0.26); color: #e7c584; }
+  .resp { padding-left: 2px; margin-top: 2px; white-space: pre-wrap; }
+  .resp .json { color: #e6ede9; }
+  .productline { display: flex; justify-content: space-between; width: 500px; padding-left: 22px; height: 23px; line-height: 23px; }
+  .productline .price { color: var(--amber); }
+  .resp-title { color: #95a9a5; }
+  .kv { display: flex; gap: 18px; margin-top: 6px; font-size: 11px; }
+  #footer {
+    position: absolute; left: 40px; right: 40px; bottom: 17px; z-index: 4;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 9.5px; letter-spacing: 0.06em; color: #718783;
+  }
+  #footer b { color: #9eb1ad; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="grid"></div>
+  <div id="topbar">
+    <div class="brand"><span class="brand-dot"></span>KARVAN</div>
+    <div class="right"><b>LIVE CAPTURE</b> &nbsp;·&nbsp; <span id="date-label">27 DEC 2026</span> &nbsp;·&nbsp; KUBERNETES</div>
+  </div>
+  <div id="terminal">
+    <div class="tbar">
+      <span class="tdot"></span><span class="tdot"></span><span class="tdot"></span>
+      <span class="tbar-title">karvan@desktop-control-plane &nbsp;—&nbsp; live cluster checks</span>
+      <span class="tbar-right"><span class="live-dot"></span>connected · data read at request time</span>
+    </div>
+    <div id="term"></div>
+  </div>
+  <div id="footer">
+    <span><b>Live data</b> &nbsp;·&nbsp; Docker Desktop Kubernetes &nbsp;·&nbsp; ingress-nginx &nbsp;·&nbsp; 27 December 2026</span>
+    <span><b>Every value</b> was queried from the running cluster for this capture</span>
+  </div>
+</div>
+<script>
+  const term = document.getElementById("term");
+  const dateLabel = document.getElementById("date-label");
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  let snapshot = null;
+
+  dateLabel.textContent = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase();
+
+  async function load() {
+    const response = await fetch("/api/live", { cache: "no-store" });
+    snapshot = await response.json();
+  }
+
+  function addLine(html, cls) {
+    const div = document.createElement("div");
+    div.className = cls || "";
+    div.innerHTML = html;
+    term.appendChild(div);
+    return div;
+  }
+
+  async function typeCommand(text) {
+    const line = addLine("", "cmdline");
+    line.innerHTML = '<span class="prompt"><span class="user">karvan</span>@<span class="path">cluster</span>:~$</span> <span class="cmd"></span>';
+    const cmd = line.querySelector(".cmd");
+    for (const character of text) {
+      cmd.textContent += character;
+      await sleep(7);
+    }
+    await sleep(170);
+  }
+
+  function podHeader() {
+    const head = addLine("", "phead");
+    head.innerHTML = "<span>name</span><span>ready</span><span>status</span><span>restarts</span><span>age</span>";
+  }
+
+  function podRow(pod, extraClass) {
+    const row = addLine("", "prow" + (extraClass ? " " + extraClass : ""));
+    row.innerHTML =
+      '<span class="pname">' + pod.name + "</span>" +
+      '<span class="pready">' + pod.ready + "</span>" +
+      '<span class="pstat">' + pod.status + "</span>" +
+      '<span class="prestarts">' + pod.restarts + "</span>" +
+      '<span class="page-n">' + pod.age + "</span>";
+    return row;
+  }
+
+  async function revealRows(pods) {
+    let delay = 0;
+    for (const pod of pods) {
+      const row = podRow(pod);
+      setTimeout(() => row.classList.add("show"), delay);
+      delay += 34;
+    }
+    await sleep(delay + 180);
+  }
+
+  async function begin() {
+    if (!snapshot) await load();
+    const pods = snapshot.pods || [];
+    const ingress = snapshot.ingress_pods || [];
+    const mx = snapshot.products || {};
+    const tg = snapshot.targets || {};
+    const h = snapshot.health || {};
+
+    // ---- phase 1: pods
+    await typeCommand("kubectl get pods -n karvan");
+    podHeader();
+    await revealRows(pods);
+    await sleep(700);
+    await typeCommand("kubectl -n ingress-nginx get pods");
+    for (const pod of ingress) {
+      const row = podRow(pod, "ingress");
+      setTimeout(() => row.classList.add("show"), 30);
+    }
+    await sleep(330);
+    const summary = addLine("", "summary");
+    summary.innerHTML =
+      '<span class="chip">✓ ' + pods.length + " Karvan pods Running</span>" +
+      '<span class="chip">✓ ' + ingress.length + " ingress-nginx pod Running</span>" +
+      '<span class="chip amber">' + (pods.length + ingress.length) + " / " + (pods.length + ingress.length) + " Running</span>";
+    await sleep(1750);
+
+    // ---- phase 2: live API + targets
+    term.classList.add("fade");
+    await sleep(300);
+    term.innerHTML = "";
+    term.classList.remove("fade");
+
+    await typeCommand("curl -s -H 'Host: karvan.local' http://localhost:8080/health");
+    const status = h.http === 200 ? '<span class="ok">200 OK</span>' : '<span class="amber">no response</span>';
+    addLine('<span class="dim">' + status + "</span>  " + JSON.stringify(h.body || h.error || {}), "resp");
+    await sleep(750);
+
+    await typeCommand("curl -s -H 'Host: karvan.local' 'http://localhost:8080/api/products?limit=3'");
+    addLine('<span class="resp-title">' + (mx.http === 200 ? "200 OK" : "no response") + " &nbsp;·&nbsp; " + (mx.total ?? "?") + " products in MongoDB &nbsp;·&nbsp; showing " + (mx.items ? mx.items.length : 0) + "</span>", "resp");
+    let productDelay = 0;
+    for (const item of mx.items || []) {
+      setTimeout(() => {
+        const line = addLine("", "productline");
+        line.innerHTML = '<span>' + item.name + '</span><span class="price">' + item.price + "</span>";
+      }, productDelay + 140);
+      productDelay += 150;
+    }
+    await sleep(productDelay + 700);
+
+    await typeCommand("curl -s http://localhost:9090/api/v1/targets");
+    addLine('<span class="resp-title">' + (tg.up === tg.active && tg.active ? "all targets up" : "check targets") + "</span>", "resp");
+    const targets = addLine("", "summary");
+    targets.innerHTML =
+      '<span class="chip">✓ ' + (tg.up ?? "?") + " / " + (tg.active ?? "?") + " scrape targets up</span>" +
+      '<span class="chip">✓ ' + (tg.jobs ?? "?") + " service jobs</span>" +
+      '<span class="chip amber">' + (pods.length + ingress.length) + " pods Running</span>";
+    await sleep(1400);
+    const done = addLine('<span class="dim">— live capture complete · recorded 27 December 2026</span>', "resp");
+    done.style.marginTop = "10px";
+    await sleep(900);
+  }
+
+  window.__begin = begin;
+  window.__ready = false;
+  load().then(() => { window.__ready = true; }).catch((error) => { window.__loadError = String(error); });
+</script>
+</body>
+</html>

@@ -45,7 +45,7 @@ Each service has a Dockerfile and runs as uid 10001; the gateway uses unprivileg
 
 Kustomize deploys into namespace `karvan`. Every workload has requests and limits, probes and rolling updates. PostgreSQL, MongoDB and RabbitMQ are single-replica StatefulSets with 1 GiB claims. Application pods run non-root, drop capabilities and use `RuntimeDefault` seccomp. User, Product and Payment run two replicas; Order and Notification one; the gateway one. ingress-nginx on host `karvan.local` forwards to the gateway. Prometheus scrapes each pod via headless services, Grafana uses datasource `karvan-prom`, and Alertmanager emails Mailpit.
 
-The GitHub Actions workflow has five jobs: unit tests; Compose integration and smoke; image build and push to GHCR; kind-based Kubernetes smoke; and an optional `deploy-remote` gated by `KUBE_CONFIG`. I validated it with actionlint and ran its steps locally. It has not run on GitHub's runners because this copy is not published.
+The GitHub Actions workflow has five jobs: unit tests; Compose integration and smoke; image builds and push to GHCR; kind-based Kubernetes smoke; and an optional `deploy-remote` gated by `KUBE_CONFIG`. It ran on GitHub at commit `7c92b6d`: every required job passed, and `deploy-remote` skipped cleanly because no kubeconfig is configured. The repository is public at `github.com/amirmff/karvan`.
 
 ## 6. Testing and results
 
@@ -98,7 +98,7 @@ Search is a regular expression across a few fields; it suited 16 products but ne
 
 ## 9. Conclusion
 
-Karvan meets the brief: five self-contained services, owned stores, documented APIs, synchronous checkout, asynchronous email, retries, a working circuit breaker, Docker, Kubernetes, CI/CD definitions, monitoring and a tested load run. The gaps it exposed matter as much as the green checks: initialisation probes, per-pod metrics and a throughput plan at the asynchronous boundary. Stock reservation and outbox batching would come first.
+Karvan meets the brief: five self-contained services, owned stores, documented APIs, synchronous checkout, asynchronous email, retries, a working circuit breaker, Docker, Kubernetes, a tested CI/CD pipeline, monitoring and a tested load run. The gaps it exposed matter as much as the green checks: initialisation probes, per-pod metrics and a throughput plan at the asynchronous boundary. Stock reservation and outbox batching would come first.
 
 ## References
 

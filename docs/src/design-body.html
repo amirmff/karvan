@@ -536,7 +536,7 @@ total    = subtotal + shipping
 </tr>
 </tbody>
 </table>
-<p>Validation performed locally: <code>actionlint</code> with shellcheck on the workflow, <code>kubectl kustomize</code> and client dry-run on the 47 objects (plus kubeconform strict for the 30 app objects before monitoring was added), compose integration tests, and a live Kubernetes deploy with smoke. After the environment restart, a final check confirmed 19 Karvan pods plus ingress-nginx Running, 8/8 scrape targets up, and the integration and smoke tests passing again. The workflow itself has not executed on GitHub-hosted runners because this copy was not pushed; the report states that plainly.</p>
+<p>Validation performed locally: <code>actionlint</code> with shellcheck on the workflow, <code>kubectl kustomize</code> and client dry-run on the 47 objects (plus kubeconform strict for the 30 app objects before monitoring was added), compose integration tests, and a live Kubernetes deploy with smoke. After the environment restart, a final check confirmed 19 Karvan pods plus ingress-nginx Running, 8/8 scrape targets up, and the integration and smoke tests passing again. The repository is public at <code>github.com/amirmff/karvan</code>; GitHub Actions run 52030332406 passed on commit <code>7c92b6d</code>: unit tests, Compose integration and smoke, six GHCR image builds and the kind Kubernetes smoke. The optional <code>deploy-remote</code> job skipped cleanly because <code>KUBE_CONFIG</code> is not configured.</p>
 <h2 class="chapter" id="8-decisions-and-alternatives">8. Decisions and alternatives</h2>
 <table>
 <thead>

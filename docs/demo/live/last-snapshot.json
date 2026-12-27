@@ -1,0 +1,183 @@
+{
+  "captured_at": "2026-12-27T00:50:20+00:00",
+  "captured_local": "2026-12-27T04:20:20+03:30",
+  "host": "karvan.local",
+  "errors": [],
+  "pods": [
+    {
+      "name": "alertmanager-6ffd6659bb-qnpd2",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 1,
+      "age": "20h"
+    },
+    {
+      "name": "gateway-77dc8fcd99-vl72r",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 2,
+      "age": "20h"
+    },
+    {
+      "name": "grafana-69dfd4859-4ggth",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 1,
+      "age": "18h"
+    },
+    {
+      "name": "mailpit-6f8fcf78d9-zktn4",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 2,
+      "age": "20h"
+    },
+    {
+      "name": "notification-db-0",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 1,
+      "age": "20h"
+    },
+    {
+      "name": "notification-service-6ccb599bf4-gqtzf",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 2,
+      "age": "20h"
+    },
+    {
+      "name": "order-db-0",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 1,
+      "age": "20h"
+    },
+    {
+      "name": "order-service-7c8fb586b4-jlbsk",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 2,
+      "age": "20h"
+    },
+    {
+      "name": "payment-db-0",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 1,
+      "age": "20h"
+    },
+    {
+      "name": "payment-service-76f68b8449-lj2fv",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 1,
+      "age": "20h"
+    },
+    {
+      "name": "payment-service-76f68b8449-mzzbk",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 2,
+      "age": "20h"
+    },
+    {
+      "name": "product-db-0",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 1,
+      "age": "19h"
+    },
+    {
+      "name": "product-service-76b7485795-cqbxd",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 1,
+      "age": "20h"
+    },
+    {
+      "name": "product-service-76b7485795-xw9dt",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 1,
+      "age": "20h"
+    },
+    {
+      "name": "prometheus-6f8695b877-2knqd",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 1,
+      "age": "18h"
+    },
+    {
+      "name": "rabbitmq-0",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 1,
+      "age": "20h"
+    },
+    {
+      "name": "user-db-0",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 1,
+      "age": "20h"
+    },
+    {
+      "name": "user-service-5dc9865d6c-5qvwj",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 2,
+      "age": "20h"
+    },
+    {
+      "name": "user-service-5dc9865d6c-5xlzt",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 2,
+      "age": "20h"
+    }
+  ],
+  "ingress_pods": [
+    {
+      "name": "ingress-nginx-controller-7c444fc6cf-vqcln",
+      "ready": "1/1",
+      "status": "Running",
+      "restarts": 1,
+      "age": "20h"
+    }
+  ],
+  "health": {
+    "http": 200,
+    "body": {
+      "status": "ok",
+      "service": "gateway",
+      "version": "1.0.0"
+    }
+  },
+  "products": {
+    "http": 200,
+    "total": 16,
+    "pages": 6,
+    "items": [
+      {
+        "name": "Washed Linen Desk Mat",
+        "price": "$39"
+      },
+      {
+        "name": "Walnut Laptop Stand",
+        "price": "$89"
+      },
+      {
+        "name": "Arc Desk Lamp",
+        "price": "$129"
+      }
+    ]
+  },
+  "targets": {
+    "http": 200,
+    "active": 8,
+    "up": 8,
+    "jobs": 5
+  }
+}

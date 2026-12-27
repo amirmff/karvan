@@ -1,5 +1,9 @@
 # Karvan
 
+[![CI](https://github.com/amirmff/karvan/actions/workflows/ci.yml/badge.svg)](https://github.com/amirmff/karvan/actions/workflows/ci.yml)
+
+**Public repository:** [github.com/amirmff/karvan](https://github.com/amirmff/karvan)
+
 A small e-commerce platform built as five cooperating microservices: accounts, catalog, orders, payments and notifications. It is designed to run entirely on a developer machine with Docker Compose, or on a local Kubernetes cluster, and it includes the tests, observability and load-test evidence needed to see how it behaves under stress.
 
 Karvan was built for the Practical Assignment on microservice architecture. The written deliverables are in [`docs/pdf/`](docs/pdf/); their Markdown sources are [`docs/report.md`](docs/report.md) and [`docs/design.md`](docs/design.md).
@@ -14,7 +18,7 @@ Karvan was built for the Practical Assignment on microservice architecture. The 
 | API | 23 REST endpoints, OpenAPI at `/docs` on every service |
 | Tests | 310 unit tests, 8 integration tests, smoke test, k6 load test |
 | Operations | Docker Compose, Kubernetes (Kustomize), GitHub Actions, Prometheus, Grafana, Alertmanager, Mailpit |
-| Walkthrough | 2 min 13 s narrated video, [docs/demo/Karvan_Demo.mp4](docs/demo/Karvan_Demo.mp4) |
+| Walkthrough | 2 min 13 s narrated video, [docs/demo/Karvan_Demo.mp4](docs/demo/Karvan_Demo.mp4), plus a 44 s [live Kubernetes capture](docs/demo/Karvan_Kubernetes_Live.mp4) |
 
 ## Architecture
 
@@ -113,8 +117,21 @@ Recorded results from the final local run are kept with the evidence:
 | Smoke, Compose and Kubernetes | passed | [`docs/screenshots/smoke-output.txt`](docs/screenshots/smoke-output.txt), [`docs/screenshots/k8s-smoke.txt`](docs/screenshots/k8s-smoke.txt) |
 | k6 load test | 5,767 iterations, 5,799 requests, p95 712 ms, 99.93% paid checkouts | [`loadtest/results/summary.json`](loadtest/results/summary.json), [`docs/screenshots/load-test.png`](docs/screenshots/load-test.png) |
 | Kubernetes live re-check, 27 Dec | 19 Karvan pods + ingress-nginx Running, 8/8 scrape targets up, 8 integration tests and smoke passed again | [`docs/screenshots/k8s-live-pods.txt`](docs/screenshots/k8s-live-pods.txt), [`docs/screenshots/prometheus-targets-live.txt`](docs/screenshots/prometheus-targets-live.txt), [`docs/screenshots/k8s-integration-rerun.txt`](docs/screenshots/k8s-integration-rerun.txt), [`docs/screenshots/k8s-smoke-rerun.txt`](docs/screenshots/k8s-smoke-rerun.txt) |
+| GitHub Actions CI, 27 Dec | passed — [run 52030332406](https://github.com/amirmff/karvan/actions/runs/52030332406): all required jobs green; optional remote deploy skipped without `KUBE_CONFIG` | [`docs/screenshots/github-actions-run.txt`](docs/screenshots/github-actions-run.txt) |
 
 The load run had one failed HTTP request out of 5,799. It never reached Order Service and no 5xx was recorded, so it is treated as a transport loss between k6 and the stack rather than a rejected order. The run also drove the outbox backlog above its alert threshold; the resulting firing and resolved emails are described in the report. The evidence is reported as recorded, not as a zero-defect claim.
+
+## Continuous integration
+
+The workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request:
+
+1. **Unit tests** — installs the development requirements and runs the 310 unit tests.
+2. **Compose integration** — builds the 16-container Compose stack, waits for health, runs the eight integration tests and the smoke test, then removes the stack and its volumes; logs are uploaded on failure.
+3. **Build and push** — a six-way matrix builds the five services and the gateway for `linux/amd64` and pushes `ghcr.io/amirmff/karvan-<service>` tagged with the commit SHA and `latest` (builds run without pushing on pull requests).
+4. **Kubernetes smoke (kind)** — creates a kind cluster, installs ingress-nginx, builds and loads the six images, deploys with `scripts/k8s-deploy.sh`, forwards the ingress and runs the smoke test against `Host: karvan.local`.
+5. **Deploy to remote cluster (optional)** — gated by the `KUBE_CONFIG` secret; the job skips cleanly when the secret is absent.
+
+Run [52030332406](https://github.com/amirmff/karvan/actions/runs/52030332406) for commit `7c92b6d` passed all required jobs: unit tests in 27 s, Compose integration and smoke in 1 m 52 s, kind Kubernetes smoke in 3 m 47 s and six GHCR image builds in 29–40 s each. The optional remote deploy job skipped because `KUBE_CONFIG` is not configured. The badge at the top reflects the latest run on `main`.
 
 ## Observability
 
@@ -150,10 +167,11 @@ docs/                     report, design, API reference, diagrams, screenshots
 
 | Document | What it covers |
 | --- | --- |
-| [Final Report](docs/pdf/Karvan_Final_Report.pdf) | What was built, how it was tested, results, challenges and limits (8 pages, 1,802 words) |
+| [Final Report](docs/pdf/Karvan_Final_Report.pdf) | What was built, how it was tested, results, challenges and limits (8 pages, 1,809 words) |
 | [System Design](docs/pdf/Karvan_System_Design.pdf) | Architecture, data model, checkout flow, service contracts, security, deployment, CI/CD and trade-offs |
 | [API Documentation](docs/pdf/Karvan_API_Documentation.pdf) | Reference for all 23 endpoints, generated from the services' OpenAPI documents |
 | [Project Walkthrough](docs/demo/Karvan_Demo.mp4) | 2 min 13 s narrated walkthrough of the architecture, tests, load run and monitoring evidence; rebuild notes in [`docs/demo/README.md`](docs/demo/README.md) |
+| [Live Kubernetes Capture](docs/demo/Karvan_Kubernetes_Live.mp4) | 44 s live screen recording from the running cluster: pod table, ingress health, catalog response, Prometheus targets and Grafana during a live checkout burst |
 | [`docs/design.md`](docs/design.md), [`docs/report.md`](docs/report.md) | Markdown sources for the two main documents |
 | [`docs/diagrams/README.md`](docs/diagrams/README.md) | Diagram sources and export instructions |
 
@@ -172,7 +190,7 @@ OpenAPI snapshots used by the API reference are in `docs/openapi/`.
 - Order Service's outbox publisher is a single in-process loop without row locking, so `order-service` runs as one replica. With roughly 18 checkouts per second the backlog grows and `KarvanOutboxBacklog` fires; it drains when load stops. A production design would use a locking claim or a dedicated relay.
 - The payment provider is simulated: the test token decides the outcome (`tok_success`, `tok_declined`, `tok_insufficient`, `tok_timeout`, `tok_error`). There is no real card data or external network call.
 - The Ingress uses plain HTTP on `karvan.local`; TLS is left to a real deployment. Mailpit captures email locally and does not deliver externally.
-- The repository is a local deliverable with no Git remote configured. The GitHub Actions workflow is syntax-checked with actionlint and its steps mirror commands verified locally, but it has not run on GitHub-hosted runners. The Kubernetes path was deployed and smoke-tested on Docker Desktop's single-node cluster and re-checked after the environment restart on 27 December.
+- The repository is public at [github.com/amirmff/karvan](https://github.com/amirmff/karvan). The workflow ran on GitHub-hosted runners and passed for commit `7c92b6d`; its optional `deploy-remote` job is skipped unless `KUBE_CONFIG` is configured, and no hosted production cluster is part of this submission. The Kubernetes path was deployed and smoke-tested on Docker Desktop's single-node cluster and re-checked after the environment restart on 27 December.
 - Load numbers were measured on one Windows workstation, not on production hardware.
 
 ## Author

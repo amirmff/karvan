@@ -10,7 +10,7 @@
     { "id": "s4", "tag": "Verification", "duration": 16.0, "audio": "narration/s4.mp3", "audio_seconds": 14.544 },
     { "id": "s5", "tag": "Load test", "duration": 25.5, "audio": "narration/s5.mp3", "audio_seconds": 24.072 },
     { "id": "s6", "tag": "Observability", "duration": 15.5, "audio": "narration/s6.mp3", "audio_seconds": 13.968 },
-    { "id": "s7", "tag": "Runtimes", "duration": 19.0, "audio": "narration/s7.mp3", "audio_seconds": 17.64 },
+    { "id": "s7", "tag": "Runtimes", "duration": 19.0, "audio": "narration/s7.mp3", "audio_seconds": 18.216 },
     { "id": "s8", "tag": "Deliverables", "duration": 10.5, "audio": "narration/s8.mp3", "audio_seconds": 9.216 }
   ]
 }
